@@ -1,0 +1,161 @@
+[project]
+source_lang = "en"
+target_lang = "ko"
+glossary = "glossary.toml"
+state_dir = "state"
+glossary_plurals = true
+# `{deftech}_typing context_`처럼 밑줄 강조에 붙은 용어에도 용어집을 적용합니다.
+glossary_emphasis = true
+
+# 권 루트(제목과 {include} 줄)와 각 권 Preface가 싣는 Credits. 파일마다 소스 하나.
+[[sources]]
+path = "upstream"
+pattern = "LF.lean"
+parser = "verso"
+parser_manifest = "verso-spans.json"
+output = "ko/{path}"
+
+[[sources]]
+path = "upstream"
+pattern = "HL.lean"
+parser = "verso"
+parser_manifest = "verso-spans.json"
+output = "ko/{path}"
+
+[[sources]]
+path = "upstream"
+pattern = "TS.lean"
+parser = "verso"
+parser_manifest = "verso-spans.json"
+output = "ko/{path}"
+
+[[sources]]
+path = "upstream"
+pattern = "Credits.lean"
+parser = "verso"
+parser_manifest = "verso-spans.json"
+output = "ko/{path}"
+
+# 장. `#doc`이 없는 일반 Lean 모듈은 공식 manifest에 없으므로 뺍니다(파서는
+# manifest에 없는 파일을 거부합니다). 범위는 scripts/check_scope.py가 확인합니다.
+[[sources]]
+path = "upstream/LF"
+pattern = "*.lean"
+exclude = ["Scratch.lean", "CustomTactics.lean"]
+parser = "verso"
+parser_manifest = "verso-spans.json"
+output = "ko/LF/{path}"
+
+[[sources]]
+path = "upstream/HL"
+pattern = "*.lean"
+# Slang.lean은 ../TS/Slang.lean을 가리키는 링크라 TS 쪽에서 한 번만 번역하고,
+# 조립 때 scripts/prepare_tree.py가 번역본으로 다시 잇습니다.
+exclude = ["Slang.lean"]
+parser = "verso"
+parser_manifest = "verso-spans.json"
+output = "ko/HL/{path}"
+
+[[sources]]
+path = "upstream/TS"
+pattern = "*.lean"
+exclude = ["AttributeDecls.lean", "StlcCommon.lean"]
+parser = "verso"
+parser_manifest = "verso-spans.json"
+output = "ko/TS/{path}"
+
+[derive]
+base = "upstream"
+
+[[derive.overlay]]
+path = "ko"
+require_base = true
+
+# 세 권의 목차 쪽과 원작 Software Foundations의 MIT 고지.
+[[derive.overlay]]
+path = "overlay"
+
+# Lake 작업 디렉터리를 조립 트리 밖(build/lake)에 둡니다. 트리는 조립할 때마다
+# 새로 만들어지므로 이렇게 해야 Verso와 번역되지 않은 모듈을 다시 빌드하지 않고,
+# 원문 서브모듈에 `.lake`가 있어도(`scripts/update-verso-spans.sh`가 만듦) 그
+# 안으로 링크를 따라 쓰지 않습니다.
+[[derive.step]]
+kind = "generate"
+command = '''
+set -e
+rm -rf .lake
+mkdir -p "$YEOKJA_ROOT/build/lake"
+ln -s "$YEOKJA_ROOT/build/lake" .lake
+'''
+
+# 화면 문구(연습 문제·퀴즈·개발자 노트 레이블)와 `{volumeName}[]`가 찍는 권 이름.
+# 권장 인용(`:::citation`)은 원문 제목 그대로 둡니다.
+[[derive.step]]
+kind = "patch"
+file = "patches/korean-ui.patch"
+
+# HL/Slang.lean 링크, {deftech}/{tech} 참조 키, :::details 요약 문구, 각 권
+# Preface의 비공식 기계 번역 고지.
+[[derive.step]]
+kind = "generate"
+command = 'python3 "$YEOKJA_ROOT/scripts/prepare_tree.py" "$YEOKJA_ROOT"'
+
+# 학생용(student) 변형만 빌드합니다. 책 전체가 Lean으로 검사되므로 번역이 역할이나
+# 코드 참조를 망가뜨리면 여기서 실패합니다.
+[build.html]
+command = '''
+set -e
+bash "$YEOKJA_ROOT/scripts/build_site.sh"
+python3 "$YEOKJA_ROOT/scripts/check_site.py" site
+'''
+outputs = ["site"]
+
+# check_site.py가 견주는 기준(scripts/site-baseline.json)을 다시 만듭니다. 번역을
+# 겹치지 않은 원문을 같은 조립 단계와 같은 빌드로 만들어 쪽별 구조 개수를 잽니다.
+# 원문 서브모듈을 올린 뒤에 돌립니다.
+[build.baseline]
+command = '''
+set -e
+python3 "$YEOKJA_ROOT/scripts/prepare_tree.py" "$YEOKJA_ROOT" --original
+bash "$YEOKJA_ROOT/scripts/build_site.sh"
+python3 "$YEOKJA_ROOT/scripts/check_site.py" site --write-baseline
+'''
+dist = "build/baseline-dist"
+
+[provider]
+type = "claude_code"
+model = "claude-opus-5-5"
+# 기본 프롬프트의 규칙(마크업 보존, GFM 경고 마커, Verso 역할, 합쇼체)을 그대로 옮기고
+# 장 제목 규칙 하나를 더한 템플릿입니다. 장 제목 `Module: Subtitle`의 콜론 앞은 Lean
+# 모듈 이름(파일 이름, 본문이 `Lists` 장처럼 가리키는 이름)이라 옮기지 않습니다.
+# 이 규칙은 scripts/check_scope.py가 state에서 확인합니다.
+prompt_template = '''
+Translate the following sentences from {source_lang} to {target_lang}.
+Respond with each numbered translation in the same [N] format.
+Preserve all markup exactly: links, URLs, bold/italic markers, and inline code. Copy what is inside inline code byte for byte — never translate, correct or reformat it, even when it reads as prose.
+A segment beginning with a GitHub-flavored Markdown alert marker such as [!NOTE], [!TIP], [!WARNING], [!IMPORTANT], or [!CAUTION] must keep that marker exactly as written, untranslated, followed by the translated prose on the same line. Never translate the marker itself, drop it, or move it to its own line.
+Preserve every Verso role header (`{role arguments}`) exactly. Translate visible prose in `[labels]`, but keep code or math between backticks after a role or `$`/`$$` verbatim. Verso emphasis follows Markdown: when a Korean suffix follows an _italicised_ term, use * instead so the pair still closes: _arity_ → *arity*는.
+Write formal written Korean (합쇼체) throughout: declarative sentences end in ~합니다/~입니다, imperatives in ~하십시오, and "let us" proposals may end in ~ㅂ시다/~읍시다. Never end a sentence in the plain ~다/~이다 register or the polite ~요 register.
+A chapter title has the form `Module: Subtitle`, where the single word before the colon is the name of the chapter's Lean module (Basics, Lists, Tactics, Automation, Hoare2, StlcProp, ...). When a segment is such a title, copy the module name and the colon unchanged and translate only the subtitle: `Lists: Working with Structured Data` → `Lists: 구조화된 데이터 다루기`.
+
+Glossary (use these translations for the given terms; nothing is listed when no term applies):
+{glossary}
+
+Issues found in the previous translation of these sentences, to be fixed (empty on a first attempt):
+{feedback}
+
+Context (full paragraph):
+{context}
+{surroundings}
+
+Sentences to translate:
+{segments}
+'''
+
+[evaluation]
+auto_evaluate = true
+style_evaluate = false
+max_retries = 3
+
+[translation]
+concurrency = 6

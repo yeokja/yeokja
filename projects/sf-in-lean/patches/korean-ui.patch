@@ -1,0 +1,101 @@
+diff --git a/SFLMeta/Comment.lean b/SFLMeta/Comment.lean
+--- a/SFLMeta/Comment.lean
++++ b/SFLMeta/Comment.lean
+@@ -117,8 +117,8 @@ spellings are spelled out with spaces (`BeforeNextRelease` → `before next
+ release`), `NOW` is left as is. -/
+ def devUrgencyText (urgency : String) : String :=
+   match urgency with
+-  | "BeforeNextRelease" => "before next release"
+-  | "PotentialImprovement" => "potential improvement"
++  | "BeforeNextRelease" => "다음 릴리스 전"
++  | "PotentialImprovement" => "개선 후보"
+   | u => u
+ 
+ /-- Provenance label for a rendered dev note —
+@@ -126,7 +126,7 @@ def devUrgencyText (urgency : String) : String :=
+ with absent fields omitted.  `heading` selects the leading phrase; both the HTML
+ rendering and the generated `.lean` files use the mixed-case default. -/
+ def devNoteLabel (author urgency : Option String) (year : Option Nat)
+-    (heading : String := "Note to developers") : String :=
++    (heading : String := "개발자 노트") : String :=
+   let fields := (author.map devNoteAuthorText).toList
+     ++ (urgency.map devUrgencyText).toList ++ (year.map toString).toList
+   if fields.isEmpty then heading
+diff --git a/SFLMeta/Exercise.lean b/SFLMeta/Exercise.lean
+--- a/SFLMeta/Exercise.lean
++++ b/SFLMeta/Exercise.lean
+@@ -84,9 +84,9 @@ when the exercise is standard, required, and auto-graded.  Shared by the HTML,
+ TeX, and `.lean` renderings so they mark advanced/optional/manual exercises
+ identically. -/
+ def exerciseDesignation (level : Option String) (optional manual : Bool) : String :=
+-  let parts := (if level == some "Advanced" then ["Advanced"] else []) ++
+-               (if optional then ["Optional"] else []) ++
+-               (if manual then ["Manually graded"] else [])
++  let parts := (if level == some "Advanced" then ["심화"] else []) ++
++               (if optional then ["선택"] else []) ++
++               (if manual then ["수동 채점"] else [])
+   match parts with
+   | [] => ""
+   | _  => " (" ++ String.intercalate ", " parts ++ ")"
+@@ -113,7 +113,7 @@ block_extension Block.exercise (exercise : ExerciseData) where
+       return {{
+         <div class={{s!"exercise stars-{rating}"}}>
+           <div class="exercise-header">
+-            <span class="exercise-label">"Exercise"</span>
++            <span class="exercise-label">"연습 문제"</span>
+             <span class="exercise-stars">{{stars}}</span>
+             <span class="exercise-name">{{s!"({name})"}}</span>
+             {{levelHtml}}
+diff --git a/SFLMeta/Quiz.lean b/SFLMeta/Quiz.lean
+--- a/SFLMeta/Quiz.lean
++++ b/SFLMeta/Quiz.lean
+@@ -30,7 +30,7 @@ block_extension Block.quiz where
+         return acc ++ (← goB b)
+       return {{
+         <div class="sf-quiz">
+-          <div class="sf-quiz-label">"Quiz"</div>
++          <div class="sf-quiz-label">"퀴즈"</div>
+           {{body}}
+         </div>
+       }}
+@@ -103,7 +103,7 @@ block_extension Block.quizSolution where
+         return acc ++ (← goB b)
+       return {{
+         <details class="sf-quiz-solution">
+-          <summary>"Show solution"</summary>
++          <summary>"풀이 보기"</summary>
+           <div class="sf-quiz-solution-body">{{body}}</div>
+         </details>
+       }}
+diff --git a/SFLMeta/Version.lean b/SFLMeta/Version.lean
+--- a/SFLMeta/Version.lean
++++ b/SFLMeta/Version.lean
+@@ -146,7 +146,7 @@ def volumeNumber : RoleExpanderOf VolumeArgs
+ def volumeName : RoleExpanderOf VolumeArgs
+   | args, _ => do
+     let vol ← args.resolve
+-    ``(Verso.Doc.Inline.text $(quote vol.name))
++    ``(Verso.Doc.Inline.text $(quote vol.koreanName))
+ 
+ /-- The BibTeX entry for a volume, built from the volume table and the release
+ version and year.  A citation is entirely mechanical, and a hand-written one
+diff --git a/SFLMeta/Volume.lean b/SFLMeta/Volume.lean
+--- a/SFLMeta/Volume.lean
++++ b/SFLMeta/Volume.lean
+@@ -28,6 +28,16 @@ def volumes : List Volume :=
+     { slug := "hl", number := 2, name := "Hoare Logic" },
+     { slug := "ts", number := 3, name := "Type Systems" } ]
+ 
++/-- The volume's title in the Korean edition, as the `{volumeName}[]` role prints
++it in prose.  `Volume.name` stays the original title, which the recommended
++citation (`:::citation`) keeps naming. -/
++def Volume.koreanName (vol : Volume) : String :=
++  match vol.slug with
++  | "lf" => "논리적 기초"
++  | "hl" => "호어 논리"
++  | "ts" => "타입 시스템"
++  | _ => vol.name
++
+ /-- Look a volume up by its slug (`"lf"`, `"ts"`, `"hl"`), case-insensitively. -/
+ def volumeBySlug? (slug : String) : Option Volume :=
+   volumes.find? (·.slug == slug.toLower)
