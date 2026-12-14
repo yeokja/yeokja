@@ -195,6 +195,13 @@ case "$project" in
     "$yeokja" translate upstream/source
     "$yeokja" status --check upstream/source
     ;;
+  sf-in-lean)
+    # 범위(새 장, 새 모듈, details 요약)를 먼저 확인하고, 재구성 전에 상태를
+    # 확인하므로 CI가 번역 provider를 부르지 않습니다.
+    python3 scripts/check_scope.py
+    "$yeokja" status --check upstream
+    "$yeokja" translate upstream
+    ;;
   fp-lean)
     # anchorEqSteps가 예제 모듈과 원고의 같은 문장을 한 줄씩 비교하므로, 한쪽만
     # 고친 번역은 Lean 빌드가 한참 돈 뒤에야 실패합니다. 재구성 전에 거릅니다.
