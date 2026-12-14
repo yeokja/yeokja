@@ -50,6 +50,10 @@ enum Commands {
         /// Exit nonzero if any segment still needs translation (CI gate)
         #[arg(long)]
         check: bool,
+        /// Also count the stored translations by the provider and model
+        /// that wrote them
+        #[arg(long)]
+        models: bool,
     },
     /// List tables and how selection rules treat them
     Inspect {
@@ -208,8 +212,8 @@ async fn main() -> anyhow::Result<()> {
         Commands::Coverage { path, min_lines } => {
             commands::coverage::run(&path, min_lines)?;
         }
-        Commands::Status { path, check } => {
-            commands::status::run(&path, check)?;
+        Commands::Status { path, check, models } => {
+            commands::status::run(&path, check, models)?;
         }
         Commands::Glossary { action } => match action {
             GlossaryAction::List => commands::glossary::list()?,

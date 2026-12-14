@@ -940,6 +940,7 @@ pub fn restore_earlier(
         if glossary.unmet_terms(&glossary_source(markup, &segment.source), old_translation).is_empty() {
             segment.translation = Some(old_translation.clone());
             segment.translated_at = old.translated_at;
+            segment.translated_by = old.translated_by.clone();
             segment.issues = old.issues.clone();
             segment.glossary_snapshot = glossary.find_matching_terms(&segment.source);
             restored += 1;
@@ -1246,6 +1247,7 @@ mod tests {
             translation: Some(translation.to_string()),
             glossary_snapshot: HashMap::new(),
             translated_at: None,
+            translated_by: None,
             issues: vec![],
         }
     }
@@ -1258,9 +1260,12 @@ mod tests {
         earlier.segments[1].id = SegmentId::new(0, 0, 1);
         let mut state = earlier.clone();
         state.segments[0].translation = Some("카메라의 camera::run()을 사용하십시오.".into());
+        state.segments[0].translated_by = Some(yeokja_core::state::Translator::model("codex", "later"));
         state.segments[1].translation = Some("스폰서를 찾으십시오.".into());
         assert_eq!(restore_earlier(&mut state, &earlier, &glossary, Markup::Markdown), 1);
         assert_eq!(state.segments[0].translation.as_deref(), Some("camera::run()을 사용하십시오."));
+        // The earlier wording comes back with what wrote it: nothing recorded.
+        assert_eq!(state.segments[0].translated_by, None);
         assert_eq!(state.segments[1].translation.as_deref(), Some("스폰서를 찾으십시오."));
     }
 

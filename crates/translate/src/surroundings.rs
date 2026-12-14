@@ -152,6 +152,7 @@ mod tests {
             translation: translation.map(String::from),
             glossary_snapshot: HashMap::new(),
             translated_at: None,
+            translated_by: None,
             issues: vec![],
         }
     }

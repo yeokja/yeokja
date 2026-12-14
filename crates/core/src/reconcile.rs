@@ -114,6 +114,7 @@ pub fn reconcile(document: &Document, existing: &StateFile) -> ReconcileResult {
                     translation: old.translation.clone(),
                     glossary_snapshot: old.glossary_snapshot.clone(),
                     translated_at: old.translated_at,
+                    translated_by: old.translated_by.clone(),
                     issues: old.issues.clone(),
                 });
             }
@@ -126,6 +127,7 @@ pub fn reconcile(document: &Document, existing: &StateFile) -> ReconcileResult {
                     translation: None,
                     glossary_snapshot: HashMap::new(),
                     translated_at: None,
+                    translated_by: None,
                     issues: Vec::new(),
                 });
             }
@@ -220,6 +222,7 @@ pub fn reconcile_accepting_context(
                     translation: old.translation.clone(),
                     glossary_snapshot: old.glossary_snapshot.clone(),
                     translated_at: old.translated_at,
+                    translated_by: old.translated_by.clone(),
                     issues: old.issues.clone(),
                 });
             }
@@ -233,6 +236,7 @@ pub fn reconcile_accepting_context(
                     translation: None,
                     glossary_snapshot: HashMap::new(),
                     translated_at: None,
+                    translated_by: None,
                     issues: Vec::new(),
                 });
             }
@@ -300,6 +304,7 @@ mod tests {
                 translation: Some(translation.to_string()),
                 glossary_snapshot: HashMap::new(),
                 translated_at: Some(Utc::now()),
+                translated_by: None,
                 issues: Vec::new(),
             });
         }
@@ -321,6 +326,24 @@ mod tests {
         let state = make_state(vec![("Hello.", "안녕하세요.")]);
         let result = reconcile(&doc, &state);
         assert_eq!(result.segments[0].translation.as_deref(), Some("안녕하세요."));
+    }
+
+    #[test]
+    fn a_kept_translation_keeps_what_wrote_it() {
+        let by = Some(crate::state::Translator::model("claude_code", "claude-opus-5-5"));
+        let mut state = make_state(vec![("Hello.", "안녕하세요."), ("Moved.", "옮겼습니다.")]);
+        state.segments[0].translated_by = by.clone();
+        state.segments[1].translated_by = by.clone();
+        let doc = make_document(vec![
+            make_segment(0, 0, 0, "Hello."),
+            make_segment(0, 0, 1, "New."),
+            make_segment(0, 0, 2, "Moved."),
+        ]);
+        for segments in [reconcile(&doc, &state).segments, reconcile_accepting_context(&doc, &state, &Glossary::empty()).segments] {
+            assert_eq!(segments[0].translated_by, by);
+            assert_eq!(segments[1].translated_by, None);
+            assert_eq!(segments[2].translated_by, by);
+        }
     }
 
     #[test]
@@ -372,6 +395,7 @@ mod tests {
                 translation: Some(translation.to_string()),
                 glossary_snapshot: HashMap::new(),
                 translated_at: Some(Utc::now()),
+                translated_by: None,
                 issues: Vec::new(),
             });
         }

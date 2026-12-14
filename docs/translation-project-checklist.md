@@ -83,6 +83,11 @@
   필요가 없고, `terms build`도 복수형 항목을 따로 쓰지 않습니다. 기본값은 `false`입니다.
   이미 번역한 프로젝트에서 켜면 복수형이 새로 맞는 세그먼트가 Glossary stale이 되므로
   `yeokja glossary adopt`로 받아들인 뒤 남은 것만 다시 번역합니다.
+- 밑줄 강조 안의 용어(`_typing context_`, `{deftech}_term_`)는 `[project]`에
+  `glossary_emphasis = true`를 두어야 맞습니다. 기본값은 `false`이고(`_`를 낱말 글자로
+  읽어 `foo_bar` 같은 식별자와 같이 취급), 새 프로젝트는 첫 번역 전에 켭니다. 이미 번역한
+  프로젝트에서 켜면 `glossary_plurals`와 같은 절차(`glossary adopt` 뒤 남은 것만 다시
+  번역)를 따릅니다. 짝이 없는 밑줄과 글자 사이의 밑줄은 켜도 이름으로 남습니다.
 - 용어집을 바꾼 뒤 어느 세그먼트가 어긋나는지는 `yeokja glossary adopt` 다음에
   `yeokja evaluate --mechanical-only`로 봅니다. `evaluate`는 Glossary stale·Context
   changed 세그먼트도 현재 용어집으로 평가하고 로그 줄의 `status`로 구분해 줍니다.
@@ -107,7 +112,8 @@
   프로젝트를 제거할 때는 그 줄도 지웁니다.
 - yeokja와 실제 번역 모델을 언급할 때는 **AGENTS.md의 "번역 프로젝트 README의
   출처 표기 규칙"을 그대로 따릅니다** — yeokja 하이퍼링크, 실제 사용 모델명,
-  학습 비허용 고지 문장.
+  학습 비허용 고지 문장. 실제 사용 모델은 `yeokja status <소스 경로> --models`가
+  세그먼트의 기록(`translated_by`)에서 세어 줍니다.
 - `state/`는 커밋 대상(진실의 원천), `ko/`·`build/`·`dist/`는 재구성
   가능한 산출물이므로 `.gitignore`에 추가한다는 점을 명시합니다.
 

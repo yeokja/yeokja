@@ -31,10 +31,14 @@ CI 함정)를 따릅니다.
    번역에 쓰인 모델**을 기준으로 합니다. `yeokja.toml`의 `[provider]`만 보고
    단정하지 마세요 — provider/model 설정이 이후 다른 프로젝트와 통일하기 위해
    바뀌었지만 기존 번역은 재번역되지 않은 경우(예: `projects/cpython-devguide`)가
-   있습니다. 실제 사용 모델은 `git log -p -- projects/<name>/yeokja.toml`로
-   provider 변경 이력을 확인하고, `state/**/*.yeokja.json`의 `translated_at`
-   타임스탬프를 변경 커밋 시각과 비교해 어느 모델로 번역된 세그먼트인지 확인한
-   뒤 적습니다. 설정과 실제 번역 이력이 다르면 실제 이력을 따릅니다.
+   있습니다. 실제 사용 모델은 프로젝트 디렉터리에서 `yeokja status <소스 경로>
+   --models`로 확인합니다. 세그먼트의 `translated_by`(provider 종류와 모델)를
+   세어 보여 줍니다(`source`는 번역할 글자가 없어 원문 그대로인 세그먼트,
+   `manual`은 사람이 고친 세그먼트). `unrecorded`로 나오는 세그먼트는 이 기록이
+   생기기 전에 번역된 것이므로, `git log -p -- projects/<name>/yeokja.toml`로
+   provider 변경 이력을 확인하고 `unrecorded`의 날짜 범위(`translated_at`)를
+   변경 커밋 시각과 비교해 어느 모델로 번역된 세그먼트인지 확인한 뒤 적습니다.
+   설정과 실제 번역 이력이 다르면 실제 이력을 따릅니다.
 3. **학습 비허용 고지 문장을 덧붙인다.** 형식:
    "{회사} 사의 `{모델명}` 모델을 활용하여 번역되었으며 학습을 모두 비허용한
    상태로 작업하였습니다."

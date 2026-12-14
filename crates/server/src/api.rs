@@ -206,6 +206,7 @@ async fn update_segment(
         Some(seg) => {
             seg.translation = Some(body.translation);
             seg.translated_at = Some(Utc::now());
+            seg.translated_by = Some(yeokja_core::state::Translator::manual());
             state_file
                 .save(&state_path)
                 .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;

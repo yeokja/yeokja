@@ -30,8 +30,76 @@ pub struct SegmentState {
     #[serde(default, serialize_with = "sorted")]
     pub glossary_snapshot: HashMap<String, String>,
     pub translated_at: Option<DateTime<Utc>>,
+    /// What wrote `translation`. Absent on a segment translated before this
+    /// was recorded; the file is written back without the field, as it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translated_by: Option<Translator>,
     #[serde(default)]
     pub issues: Vec<String>,
+}
+
+/// What wrote a segment's translation: the provider and model of the project's
+/// `[provider]` at the time, or an origin that involved no model.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Translator {
+    /// A `[provider] type`, or [`Translator::SOURCE`] or [`Translator::MANUAL`].
+    pub provider: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+impl Translator {
+    /// The segment held nothing to translate and keeps its source text.
+    pub const SOURCE: &'static str = "source";
+    /// A person wrote the translation through the review server.
+    pub const MANUAL: &'static str = "manual";
+
+    pub fn model(provider: &str, model: &str) -> Self {
+        Self { provider: provider.to_string(), model: (!model.is_empty()).then(|| model.to_string()) }
+    }
+
+    pub fn source() -> Self {
+        Self { provider: Self::SOURCE.to_string(), model: None }
+    }
+
+    pub fn manual() -> Self {
+        Self { provider: Self::MANUAL.to_string(), model: None }
+    }
+}
+
+impl std::fmt::Display for Translator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.model {
+            Some(model) => write!(f, "{} / {}", self.provider, model),
+            None => write!(f, "{}", self.provider),
+        }
+    }
+}
+
+/// How many translations a [`Translator`] wrote, and when.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TranslatorTally {
+    pub segments: usize,
+    pub first: Option<DateTime<Utc>>,
+    pub last: Option<DateTime<Utc>>,
+}
+
+/// The stored translations among `segments`, counted by what wrote them.
+/// `None` collects the translations that record nothing: those written before
+/// `translated_by` existed.
+pub fn tally_translators<'a>(
+    segments: impl IntoIterator<Item = &'a SegmentState>,
+) -> std::collections::BTreeMap<Option<Translator>, TranslatorTally> {
+    let mut tallies: std::collections::BTreeMap<Option<Translator>, TranslatorTally> = Default::default();
+    for segment in segments.into_iter().filter(|segment| segment.translation.is_some()) {
+        let tally = tallies.entry(segment.translated_by.clone()).or_default();
+        tally.segments += 1;
+        if let Some(at) = segment.translated_at {
+            tally.first = Some(tally.first.map_or(at, |first| first.min(at)));
+            tally.last = Some(tally.last.map_or(at, |last| last.max(at)));
+        }
+    }
+    tallies
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -162,6 +230,7 @@ mod tests {
             translation: Some("안녕하세요.".to_string()),
             glossary_snapshot: HashMap::new(),
             translated_at: Some(Utc::now()),
+            translated_by: None,
             issues: Vec::new(),
         });
         state.save(&path).unwrap();
@@ -171,6 +240,80 @@ mod tests {
         assert_eq!(loaded.segments.len(), 1);
         assert_eq!(loaded.segments[0].source, "Hello.");
         assert_eq!(loaded.segments[0].translation.as_deref(), Some("안녕하세요."));
+    }
+
+    /// A state file written before `translated_by` existed loads, and is
+    /// written back byte for byte.
+    #[test]
+    fn a_state_file_without_translators_is_written_back_unchanged() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("old.md.yeokja.json");
+        let old = r#"{
+  "version": 1,
+  "source_hash": 7,
+  "segments": [
+    {
+      "id": "section:0/block:0/seg:0",
+      "source": "Hello.",
+      "source_hash": 111,
+      "context_hash": 222,
+      "translation": "안녕하세요.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-01-02T03:04:05.123456Z",
+      "issues": []
+    }
+  ]
+}"#;
+        std::fs::write(&path, old).unwrap();
+        let state = StateFile::load(&path).unwrap();
+        assert_eq!(state.segments[0].translated_by, None);
+        state.save(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), old);
+    }
+
+    #[test]
+    fn the_translator_is_stored_after_the_time_and_read_back() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("new.md.yeokja.json");
+        let mut state = StateFile::new(0);
+        let mut segment = state_with_snapshot();
+        segment.translation = Some("가".to_string());
+        segment.translated_by = Some(Translator::model("claude_code", "claude-opus-5-5"));
+        state.segments.push(segment.clone());
+        segment.translated_by = Some(Translator::source());
+        state.segments.push(segment);
+        state.save(&path).unwrap();
+        let json = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            json.contains("\"translated_at\": null,\n      \"translated_by\": {\n        \"provider\": \"claude_code\",\n        \"model\": \"claude-opus-5-5\"\n      },\n      \"issues\""),
+            "{json}"
+        );
+        assert!(json.contains("\"translated_by\": {\n        \"provider\": \"source\"\n      }"), "{json}");
+        let loaded = StateFile::load(&path).unwrap();
+        assert_eq!(loaded.segments, state.segments);
+    }
+
+    #[test]
+    fn translators_are_tallied_with_unrecorded_translations_apart() {
+        let at = |day: u32| Some(format!("2026-01-{day:02}T00:00:00Z").parse::<DateTime<Utc>>().unwrap());
+        let segment = |translation: Option<&str>, by: Option<Translator>, day: u32| SegmentState {
+            translation: translation.map(str::to_string),
+            translated_by: by,
+            translated_at: at(day),
+            ..state_with_snapshot()
+        };
+        let opus = Translator::model("claude_code", "claude-opus-5-5");
+        let tallies = tally_translators(&[
+            segment(Some("가"), None, 3),
+            segment(Some("나"), None, 1),
+            segment(Some("다"), Some(opus.clone()), 9),
+            segment(None, None, 5),
+        ]);
+        assert_eq!(tallies.len(), 2);
+        assert_eq!(tallies[&None], TranslatorTally { segments: 2, first: at(1), last: at(3) });
+        assert_eq!(tallies[&Some(opus.clone())], TranslatorTally { segments: 1, first: at(9), last: at(9) });
+        assert_eq!(opus.to_string(), "claude_code / claude-opus-5-5");
+        assert_eq!(Translator::model("codex", "").to_string(), "codex");
     }
 
     #[test]
@@ -207,6 +350,7 @@ mod tests {
             translation: None,
             glossary_snapshot: HashMap::new(),
             translated_at: None,
+            translated_by: None,
             issues: vec![],
         }
     }

@@ -96,6 +96,7 @@ mod tests {
             translation: if translated { Some("번역".to_string()) } else { None },
             glossary_snapshot: HashMap::new(),
             translated_at: None,
+            translated_by: None,
             issues: Vec::new(),
         }
     }

@@ -142,6 +142,7 @@ mod tests {
                 translation: Some(format!("번역: {}", seg.source)),
                 glossary_snapshot: Default::default(),
                 translated_at: None,
+                translated_by: None,
                 issues: Vec::new(),
             });
         }

@@ -37,6 +37,17 @@ pub struct Glossary {
     /// Whether a term also matches its regular English plural (see
     /// [`plural_forms`]): the project's `glossary_plurals`.
     plurals: bool,
+    /// Whether the underscores of an emphasis around a term are markup
+    /// rather than part of a longer word (see [`emphasis_underscores`]): the
+    /// project's `glossary_emphasis`.
+    emphasis: bool,
+}
+
+/// Which occurrences of a term count, beyond the word-boundary rule.
+#[derive(Debug, Clone, Copy, Default)]
+struct Matching {
+    plurals: bool,
+    emphasis: bool,
 }
 
 /// A segment as whole-segment entries compare it: without surrounding
@@ -67,7 +78,7 @@ pub fn normalize_whole(text: &str) -> String {
 /// 204 were this.
 pub fn find_terms_in_text(terms: &HashMap<String, String>, text: &str) -> HashMap<String, String> {
     let chars: Vec<char> = text.to_lowercase().chars().collect();
-    term_uses(terms, &HashMap::new(), &chars, false).into_iter().map(|u| (u.term, u.translation)).collect()
+    term_uses(terms, &HashMap::new(), &chars, Matching::default()).into_iter().map(|u| (u.term, u.translation)).collect()
 }
 
 /// The regular English plurals of `term` (lowercased), which inflects in its
@@ -102,14 +113,18 @@ struct TermUse {
 
 /// The terms `chars` (lowercased text) uses as prose, passing over
 /// occurrences that stand inside one of the term's `except` phrases. With
-/// `plurals`, a term's [`plural_forms`] are occurrences of it too.
+/// `matching.plurals`, a term's [`plural_forms`] are occurrences of it too;
+/// with `matching.emphasis`, the underscores of an emphasis do not join the
+/// term into a longer word.
 fn term_uses(
     terms: &HashMap<String, String>,
     except: &HashMap<String, Vec<String>>,
     chars: &[char],
-    plurals: bool,
+    matching: Matching,
 ) -> Vec<TermUse> {
     let verbatim = verbatim_spans(chars);
+    let emphasis = if matching.emphasis { emphasis_underscores(chars) } else { vec![false; chars.len()] };
+    let joins_a_word = |at: usize| is_word_char(chars[at]) && !emphasis[at];
 
     // Longest match wins: a term nested in a longer one ("tensor" inside
     // "Tensor Unit") is not a term of its own where the longer one stands.
@@ -134,7 +149,7 @@ fn term_uses(
             })
             .collect();
         let mut forms = vec![lowered.clone()];
-        if plurals {
+        if matching.plurals {
             forms.extend(plural_forms(&lowered));
         }
         let mut spans: Vec<Range<usize>> = Vec::new();
@@ -142,8 +157,8 @@ fn term_uses(
             let form: Vec<char> = form.chars().collect();
             for start in occurrences(chars, &form) {
                 let end = start + form.len();
-                let standalone = (start == 0 || !is_word_char(chars[start - 1]))
-                    && (end >= chars.len() || !is_word_char(chars[end]))
+                let standalone = (start == 0 || !joins_a_word(start - 1))
+                    && (end >= chars.len() || !joins_a_word(end))
                     && !joined_into_a_name(chars, start, end);
                 let hidden = verbatim.iter().any(|s| s.start < end && start < s.end);
                 let inside_longer = claimed.iter().any(|c| c.start <= start && end <= c.end);
@@ -159,6 +174,47 @@ fn term_uses(
         }
     }
     found
+}
+
+/// Which chars are underscores that mark an emphasis (`_term_`, `__term__`)
+/// rather than join a name (`min_heap_size`, `_private`).
+///
+/// A run of underscores opens where a letter does not precede it and text
+/// follows, and closes where text precedes it and no letter follows — the
+/// flanking Markdown, AsciiDoc and Verso share. Only a run that pairs with one
+/// of the same length counts: a lone `_private` or `heap_` is a name.
+fn emphasis_underscores(chars: &[char]) -> Vec<bool> {
+    let mut marks = vec![false; chars.len()];
+    let mut open: Vec<(usize, usize)> = Vec::new(); // run start, run length
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '\\' {
+            i += 2;
+            continue;
+        }
+        if chars[i] != '_' {
+            i += 1;
+            continue;
+        }
+        let run = chars[i..].iter().take_while(|c| **c == '_').count();
+        let before = i.checked_sub(1).map(|at| chars[at]);
+        let after = chars.get(i + run).copied();
+        let closes = before.is_some_and(|c| !c.is_whitespace()) && !after.is_some_and(char::is_alphanumeric);
+        let opens = after.is_some_and(|c| !c.is_whitespace()) && !before.is_some_and(char::is_alphanumeric);
+        let opener = if closes { open.iter().rposition(|(_, len)| *len == run) } else { None };
+        match opener {
+            Some(at) => {
+                let (start, _) = open[at];
+                marks[start..start + run].fill(true);
+                marks[i..i + run].fill(true);
+                open.truncate(at);
+            }
+            None if opens => open.push((i, run)),
+            None => {}
+        }
+        i += run;
+    }
+    marks
 }
 
 /// Char ranges of the *delimited* stretches of `chars`: the inside of a
@@ -453,7 +509,7 @@ impl Glossary {
             .into_iter()
             .map(|(text, entry)| (normalize_whole(&text), (text, entry.translation)))
             .collect();
-        Self { terms, except, whole, plurals: false }
+        Self { terms, except, whole, plurals: false, emphasis: false }
     }
 
     /// The same glossary, matching each term's regular English plural as
@@ -461,6 +517,17 @@ impl Glossary {
     pub fn with_plurals(mut self, plurals: bool) -> Self {
         self.plurals = plurals;
         self
+    }
+
+    /// The same glossary, reading the underscores of an emphasis around a
+    /// term (`_typing context_`) as markup (or not).
+    pub fn with_emphasis(mut self, emphasis: bool) -> Self {
+        self.emphasis = emphasis;
+        self
+    }
+
+    fn matching(&self) -> Matching {
+        Matching { plurals: self.plurals, emphasis: self.emphasis }
     }
 
     /// The project's glossary: the curated `glossary` file with the generated
@@ -479,7 +546,9 @@ impl Glossary {
         };
         let terms_path = dir.join(&settings.terms);
         let generated = if terms_path.exists() { TermsFile::load(&terms_path)? } else { TermsFile::default() };
-        Ok(Self::merged(curated, generated).with_plurals(settings.glossary_plurals))
+        Ok(Self::merged(curated, generated)
+            .with_plurals(settings.glossary_plurals)
+            .with_emphasis(settings.glossary_emphasis))
     }
 
     /// `curated` over `generated`: an entry in both keeps the curated one.
@@ -541,7 +610,7 @@ impl Glossary {
         {
             unmet.push((entry.to_string(), expected.to_string()));
         }
-        for used in term_uses(&self.terms, &self.except, &chars, self.plurals) {
+        for used in term_uses(&self.terms, &self.except, &chars, self.matching()) {
             // The whole-segment entry replaces an ordinary term spelled the same.
             if whole.is_some_and(|(entry, _)| entry == used.term) {
                 continue;
@@ -570,7 +639,7 @@ impl Glossary {
     /// the entry's own spelling; it replaces an ordinary term spelled the same.
     pub fn find_matching_terms(&self, text: &str) -> HashMap<String, String> {
         let chars: Vec<char> = text.to_lowercase().chars().collect();
-        let mut found: HashMap<String, String> = term_uses(&self.terms, &self.except, &chars, self.plurals)
+        let mut found: HashMap<String, String> = term_uses(&self.terms, &self.except, &chars, self.matching())
             .into_iter()
             .map(|used| (used.term, used.translation))
             .collect();
@@ -655,6 +724,7 @@ impl FromIterator<(String, String)> for Glossary {
             except: HashMap::new(),
             whole: HashMap::new(),
             plurals: false,
+            emphasis: false,
         }
     }
 }
@@ -983,6 +1053,78 @@ translation = "컴파일러"
             g.find_matching_terms("The heap grows.").get("heap").unwrap(),
             "힙"
         );
+    }
+
+    fn typing_glossary() -> Glossary {
+        typing_glossary_as_recorded().with_emphasis(true)
+    }
+
+    /// Without `glossary_emphasis` an underscore joins a word wherever it
+    /// stands, which is what every snapshot recorded before the option holds.
+    #[test]
+    fn underscore_emphasis_hides_a_term_unless_the_project_asks() {
+        let g = typing_glossary_as_recorded();
+        assert!(g.find_matching_terms("A {deftech}_typing context_ maps variables.").is_empty());
+        assert!(!g.is_snapshot_stale(&HashMap::new(), "A _typing context_ maps variables."));
+        assert!(g.with_emphasis(true).is_snapshot_stale(&HashMap::new(), "A _typing context_ maps variables."));
+    }
+
+    fn typing_glossary_as_recorded() -> Glossary {
+        Glossary::from_toml(
+            r#"
+[terms."typing context"]
+translation = "타입 문맥"
+[terms.heap]
+translation = "힙"
+[terms.private]
+translation = "비공개"
+"#,
+        )
+        .unwrap()
+    }
+
+    /// `_…_` is an emphasis in Markdown, AsciiDoc and Verso alike. The marks
+    /// around a term are markup, not part of a longer word.
+    #[test]
+    fn a_term_inside_underscore_emphasis_is_a_word_of_its_own() {
+        let g = typing_glossary();
+        for source in [
+            "A {deftech}_typing context_ maps variables to types.",
+            "A _typing context_ maps variables to types.",
+            "A __typing context__ maps variables to types.",
+            "(_typing context_)",
+            "The _heap_ and its _typing context_.",
+        ] {
+            assert_eq!(
+                g.find_matching_terms(source).get("typing context").map(String::as_str),
+                Some("타입 문맥"),
+                "{source}"
+            );
+        }
+        assert_eq!(
+            g.clone().with_plurals(true).find_matching_terms("All _typing contexts_ here.").len(),
+            1
+        );
+        assert_eq!(
+            unmet(&g, "A {deftech}_typing context_ maps.", "타입 부여 컨텍스트는 대응시킵니다."),
+            vec!["typing context"]
+        );
+    }
+
+    /// An underscore that joins letters, or that no matching mark closes, is
+    /// part of a name.
+    #[test]
+    fn an_underscore_that_is_not_an_emphasis_mark_still_joins_a_name() {
+        let g = typing_glossary();
+        for source in [
+            "The min_heap_size setting.",
+            "The _min_heap_ emphasis and _heap_size_ too.",
+            "The heap_ and _private names.",
+            "Call _heap_alloc and __private.",
+            "snake_heap_ then _x.",
+        ] {
+            assert!(g.find_matching_terms(source).is_empty(), "{source}");
+        }
     }
 
     fn names_glossary() -> Glossary {

@@ -148,13 +148,13 @@ impl FormatEvaluator {
         // Markdown-style inline markup), so applying these checks there rejects
         // valid TeX quotations such as ``term'' and mathematical `*` tokens.
         if context.markup != Markup::Latex {
-            let source_code_runs = mark_runs(&context.source, '`')
+            let source_code_runs = mark_runs(&context.source, '`', context.markup)
                 - if context.markup == Markup::Rst {
                     rst_reference_runs(&context.source)
                 } else {
                     0
                 };
-            let translation_code_runs = (mark_runs(&context.translation, '`')
+            let translation_code_runs = (mark_runs(&context.translation, '`', context.markup)
                 - if context.markup == Markup::Rst {
                     rst_reference_runs(&context.translation)
                 } else {
@@ -624,14 +624,15 @@ fn parenthesis_issues(context: &EvaluationContext) -> Vec<EvaluationIssue> {
 /// How many times `mark` opens or closes an inline pair, counting a run of
 /// them once.
 ///
-/// Curved quotes borrow the backtick — `"`term`"` is a quotation, not code — so
-/// those marks are not counted. The only way to write a quotation whose closing
-/// mark a Korean particle follows is to give up the construct and write “term”
-/// outright, and counting the borrowed marks would read that fix as two code
-/// markers dropped.
-fn mark_runs(text: &str, mark: char) -> usize {
+/// AsciiDoc's curved quotes borrow the backtick — `"`term`"` is a quotation,
+/// not code — so those marks are not counted there. The only way to write a
+/// quotation whose closing mark a Korean particle follows is to give up the
+/// construct and write “term” outright, and counting the borrowed marks would
+/// read that fix as two code markers dropped. No other markup has the
+/// construct: there `"`c` takes `st`"` is two code spans in quotation marks.
+fn mark_runs(text: &str, mark: char, markup: Markup) -> usize {
     let chars = chars(text);
-    let borrowed: std::collections::HashSet<usize> = if mark == '`' {
+    let borrowed: std::collections::HashSet<usize> = if mark == '`' && markup == Markup::Asciidoc {
         curved_quotes(&chars)
             .into_iter()
             .flat_map(|(open, close)| [open, close])
@@ -675,9 +676,9 @@ fn without_reference_labels(text: &str) -> String {
 
 /// Emphasis marker runs whose spelling may change without changing meaning.
 fn emphasis_runs(text: &str, markup: Markup) -> usize {
-    let stars = mark_runs(text, '*');
+    let stars = mark_runs(text, '*', markup);
     if matches!(markup, Markup::Markdown | Markup::Verso) {
-        stars + mark_runs(text, '_')
+        stars + mark_runs(text, '_', markup)
     } else {
         stars
     }
@@ -688,7 +689,7 @@ fn emphasis_runs(text: &str, markup: Markup) -> usize {
 /// `_` needs the constrained pairing simulation, while `*` is allowed directly
 /// before a Korean word character and each two marker runs form one pair.
 fn markdown_emphasis_pairs(text: &str) -> usize {
-    pair_up(&chars(text), '_').formed + mark_runs(text, '*') / 2
+    pair_up(&chars(text), '_').formed + mark_runs(text, '*', Markup::Markdown) / 2
 }
 
 /// Emphasis the way CommonMark reads it: the pairs that form, and every `*`
@@ -1612,6 +1613,32 @@ fn latex_argument_end(text: &str, mut at: usize, open: u8, close: u8) -> Option<
     None
 }
 
+/// Where the plain code span that opens at the backtick run at `at` ends: past
+/// the next run of the same length, or past the opening run alone when nothing
+/// closes it.
+///
+/// The role and math scanners call this for a backtick no `{role}` or `$`
+/// introduces. Such a span is opaque — `{y:β→β}` inside one is code, and the
+/// backtick that closes the span opens no role payload.
+fn verso_plain_code_end(text: &str, at: usize) -> usize {
+    let bytes = text.as_bytes();
+    let run_at = |from: usize| bytes[from..].iter().take_while(|&&b| b == b'`').count();
+    let run = run_at(at);
+    let mut cursor = at + run;
+    while cursor < bytes.len() {
+        if bytes[cursor] != b'`' {
+            cursor += 1;
+            continue;
+        }
+        let found = run_at(cursor);
+        if found == run {
+            return cursor + found;
+        }
+        cursor += found;
+    }
+    at + run
+}
+
 /// Sorted structural tokens from Verso inline roles and math.
 ///
 /// Sorting deliberately permits a natural sentence reordering. The tokens are
@@ -1620,6 +1647,10 @@ fn verso_structure(text: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut at = 0;
     while at < text.len() {
+        if text[at..].starts_with('`') {
+            at = verso_plain_code_end(text, at);
+            continue;
+        }
         if text[at..].starts_with("$$`") || text[at..].starts_with("$`") {
             let prefix_len = if text[at..].starts_with("$$`") { 3 } else { 2 };
             let payload_start = at + prefix_len;
@@ -1724,6 +1755,10 @@ fn verso_code_tokens(text: &str) -> Vec<VersoCodeToken> {
     let mut tokens = Vec::new();
     let mut at = 0;
     while at < text.len() {
+        if text[at..].starts_with('`') {
+            at = verso_plain_code_end(text, at);
+            continue;
+        }
         if text[at..].starts_with('{') {
             let name_start = at + 1;
             let starts_as_role = text[name_start..]
@@ -3621,9 +3656,58 @@ mod tests {
     /// translation keeps as a quotation is not a code span gained.
     #[test]
     fn curved_quote_marks_are_not_counted_as_code_markers() {
-        assert_eq!(mark_runs("the \"`term`\" here", '`'), 0);
-        assert_eq!(mark_runs("the `code` here", '`'), 2);
-        assert_eq!(mark_runs("\"`quoted`\" and `code`", '`'), 2);
+        let runs = |text| mark_runs(text, '`', Markup::Asciidoc);
+        assert_eq!(runs("the \"`term`\" here"), 0);
+        assert_eq!(runs("the `code` here"), 2);
+        assert_eq!(runs("\"`quoted`\" and `code`"), 2);
+    }
+
+    /// Only AsciiDoc has curved quotes. Elsewhere a quotation that starts and
+    /// ends on a code span is two code spans inside ordinary quotation marks.
+    #[test]
+    fn a_quotation_around_code_spans_keeps_its_code_markers_outside_asciidoc() {
+        for markup in [Markup::Verso, Markup::Markdown, Markup::Rst] {
+            assert_eq!(
+                mark_runs("pronounced \"`c` takes `st` to `st'`\".", '`', markup),
+                6,
+                "{markup:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_quotation_that_starts_and_ends_on_code_may_end_elsewhere_in_translation() {
+        for markup in [Markup::Verso, Markup::Markdown] {
+            let ctx = context_in(
+                markup,
+                "This can be pronounced \"`c` takes state `st` to `st'`\".",
+                "이는 \"`c`는 상태 `st`를 `st'`로 보낸다\"라고 읽을 수 있습니다.",
+            );
+            let result = FormatEvaluator.evaluate(&ctx).await.unwrap();
+            assert!(result.passed, "{markup:?}: {:?}", result.issues);
+        }
+    }
+
+    /// A plain code span is opaque: `{x:α}` inside one is a record type, not a
+    /// role header, and the backtick that closes the span opens no payload.
+    #[tokio::test]
+    async fn verso_braces_inside_a_plain_code_span_are_not_a_role() {
+        let ctx = context_in(
+            Markup::Verso,
+            "A record (e.g., `τ₁ = {x:α→α, y:β→β}`, but forget one (`τ₂ = {y:β→β}`) to pass `t₁`.",
+            "레코드(예: `τ₁ = {x:α→α, y:β→β}`)라도 하나를 잊고(`τ₂ = {y:β→β}`) `t₁`을 넘깁니다.",
+        );
+        let result = FormatEvaluator.evaluate(&ctx).await.unwrap();
+        assert!(result.passed, "{:?}", result.issues);
+    }
+
+    #[test]
+    fn verso_structure_skips_plain_code_spans_but_still_reads_roles_after_them() {
+        assert_eq!(
+            verso_structure("`{x:α}` and {name}`Nat` and ``{lean}`x` `` here"),
+            vec!["role-code:{name}`Nat`".to_string()]
+        );
+        assert!(verso_code_tokens("`{x:α}` then prose `t`").is_empty());
     }
 
     #[tokio::test]

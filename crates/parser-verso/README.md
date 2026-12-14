@@ -58,6 +58,16 @@ tag를 쓰도록 지정한 절의 `tag := none`도 소스 경로와 순번 기�
 Verso의 slug 변환은 한글 글자마다 같은 `___`를 사용하므로, 이 보완이 없으면 길이가
 같은 서로 다른 한국어 제목이 최종 manual 조립 단계에서 충돌할 수 있습니다.
 
+upstream이 tag를 아예 적지 않은 절도 같은 이유로 충돌합니다("Duplicate tag").
+번역된 일반 heading에 tag가 없으면 `<문서 tag>--<slug>`를 추가합니다. 문서 tag는
+`#doc` 제목의 tag(upstream이 적은 값, 없으면 위의 생성 tag)이고 slug는 아래 `file`에
+쓰는 원문 heading의 영어 slug입니다(ASCII 글자·숫자가 없는 heading은 `section`).
+한 문서에서 slug가 겹치면 둘째부터 `-2`, `-3`…을 붙이고, 문서에 이미 적힌 tag와
+같아지면 다음 번호로 넘어갑니다. 번호는 번역 여부와 상관없이 tag가 없는 모든 heading이
+차지하므로 heading 하나를 더 번역해도 다른 heading의 tag는 바뀌지 않습니다. 예를 들어
+tag가 `Hoare2`인 장의 `# Decorated Programs`는 `Hoare2--decorated-programs`가 됩니다.
+번역되지 않은 heading은 원문 그대로이므로 건드리지 않습니다.
+
 다중 페이지 HTML의 디렉터리명은 tag와 별개입니다. upstream이 `file` metadata를
 명시하지 않은 번역된 `#doc`에는 영어 Lean 소스 파일명을 lowercase kebab-case로
 바꾼 `file`을 추가합니다. 예를 들어 `GettingToKnow.lean`과

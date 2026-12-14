@@ -654,6 +654,7 @@ fn settle_untranslatable(markup: Markup, glossary: &Glossary, reconciled: &mut [
         if rs.state.translation.is_none() {
             rs.state.translation = Some(rs.state.source.clone());
             rs.state.translated_at = Some(Utc::now());
+            rs.state.translated_by = Some(yeokja_core::state::Translator::source());
             rs.state.issues.clear();
         }
         rs.state.glossary_snapshot = HashMap::new();
@@ -1322,6 +1323,7 @@ impl Orchestrator {
                         }
                         seg.translation = Some(update.translation);
                         seg.translated_at = Some(Utc::now());
+                        seg.translated_by = Some(self.config.provider.translator());
                         seg.glossary_snapshot = update.glossary_snapshot;
                         seg.issues = update.issues;
                     }
@@ -1478,6 +1480,8 @@ impl FileTranslator {
         let progress_clone = progress.clone();
         let file_path_buf = file_path.to_path_buf();
 
+        let translator = self.config.provider.translator();
+
         let state_writer = tokio::spawn(async move {
             let mut translated_count = 0usize;
             while let Some((block_id, updates)) = rx.recv().await {
@@ -1487,6 +1491,7 @@ impl FileTranslator {
                     let seg = &mut segs[update.index];
                     seg.translation = Some(update.translation.clone());
                     seg.translated_at = Some(Utc::now());
+                    seg.translated_by = Some(translator.clone());
                     seg.glossary_snapshot = update.glossary_snapshot.clone();
                     seg.issues = update.issues.clone();
                 }
@@ -2207,6 +2212,38 @@ model = "test"
         assert!(prompts[0].contains("KO:Hello.") && prompts[0].contains("KO:earlier"));
         let state = StateFile::load(&StateFile::state_file_path(&dir.path().join("ch1.md"), None)).unwrap();
         assert_eq!(state.segments[0].translation.as_deref(), Some("FUSED"));
+        assert_eq!(
+            state.segments[0].translated_by,
+            Some(yeokja_core::state::Translator::model("openai_compatible", "test"))
+        );
+    }
+
+    /// The README of a translation project names the model that translated
+    /// it, so each translation records the `[provider]` that wrote it.
+    #[tokio::test]
+    async fn a_translation_records_the_provider_and_model_that_wrote_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (orchestrator, seg) = translated(dir.path()).await;
+        let by = Some(yeokja_core::state::Translator::model("openai_compatible", "test"));
+        assert_eq!(seg.translated_by, by);
+
+        // A run with nothing to translate under another model leaves the record alone.
+        let mut config = (*orchestrator.config).clone();
+        config.provider.model = "later".to_string();
+        let later = Orchestrator { config: Arc::new(config), ..test_orchestrator(dir.path(), Arc::new(AtomicUsize::new(0)), CancelToken::default()) };
+        let state_path = StateFile::state_file_path(&dir.path().join("ch1.md"), None);
+        let before = std::fs::read_to_string(&state_path).unwrap();
+        later.translate_path(dir.path(), None).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&state_path).unwrap(), before);
+
+        // A changed source is translated again, by the model configured now.
+        std::fs::write(dir.path().join("ch1.md"), "Goodbye.").unwrap();
+        later.translate_path(dir.path(), None).await.unwrap();
+        let state = StateFile::load(&state_path).unwrap();
+        assert_eq!(
+            state.segments[0].translated_by,
+            Some(yeokja_core::state::Translator::model("openai_compatible", "later"))
+        );
     }
 
     #[tokio::test]
@@ -2335,6 +2372,7 @@ model = "test"
                 translation: Some(format!("KO:{line}")),
                 glossary_snapshot: HashMap::new(),
                 translated_at: None,
+                translated_by: None,
                 issues: Vec::new(),
             });
         }
@@ -2581,6 +2619,7 @@ model = "test"
                 translation: translation.map(str::to_string),
                 glossary_snapshot: HashMap::new(),
                 translated_at: None,
+                translated_by: None,
                 issues: vec!["old".to_string()],
             },
             status,
@@ -2612,6 +2651,9 @@ model = "test"
         );
         assert!(reconciled[0].state.translated_at.is_some() && reconciled[0].state.issues.is_empty());
         assert!(reconciled[2].state.translated_at.is_none());
+        // No model wrote the copy; the kept translation keeps its (absent) record.
+        assert_eq!(reconciled[0].state.translated_by, Some(yeokja_core::state::Translator::source()));
+        assert_eq!(reconciled[2].state.translated_by, None);
     }
 
     #[tokio::test]

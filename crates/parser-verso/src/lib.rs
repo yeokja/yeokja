@@ -269,7 +269,7 @@ impl DocumentParser for VersoParser {
 
     fn reconstruct(&self, document: &Document, translations: &TranslationMap) -> String {
         let mut splices = collect_splices(document, translations);
-        splices.extend(heading_file_splices(
+        splices.extend(heading_metadata_splices(
             document,
             translations,
             &self.source_path,
@@ -309,12 +309,28 @@ fn block_is_translated(block: &Block, translations: &TranslationMap) -> bool {
         .any(|segment| translations.contains_key(&segment.id))
 }
 
-fn heading_file_splices(
+/// The metadata a translated heading needs beyond what upstream wrote: a
+/// `file` for its page directory and a `tag` that cannot collide.
+///
+/// Verso derives an untagged part's tag from its title and maps every
+/// non-ASCII character to `_`, so translated titles of the same length get the
+/// same tag and the build fails with "Duplicate tag". A heading without a tag
+/// of its own gets `<document tag>--<slug of the source heading>`: the
+/// document tag is unique in the book (Verso requires it of upstream's tags,
+/// and the generated one hashes the source path), and a slug repeated in the
+/// document takes a number.
+///
+/// Every untagged heading takes its number whether or not it is translated,
+/// so translating one more heading never renames another's tag.
+fn heading_metadata_splices(
     document: &Document,
     translations: &TranslationMap,
     source_path: &Path,
 ) -> Vec<(std::ops::Range<usize>, String)> {
     let document_title_span = document_title(document).and_then(|block| block.span.as_ref());
+    let prefix = document_tag(&document.source, source_path);
+    let mut used = explicit_tags(&document.source);
+    let mut numbered: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut splices = Vec::new();
 
     for block in document
@@ -326,51 +342,120 @@ fn heading_file_splices(
         let Some(span) = block.span.as_ref() else {
             continue;
         };
-        if !block_is_translated(block, translations) {
+        let Some(metadata) = HeadingMetadata::after(&document.source, span.end) else {
             continue;
-        }
-
-        let file = if document_title_span == Some(span) {
+        };
+        let is_title = document_title_span == Some(span);
+        let slug = if is_title {
             source_file_slug(source_path)
         } else {
             english_heading_slug(&block.raw_content)
         };
-        let Some(file) = file else {
+        // The title's tag is the document's: see `ensure_document_metadata`.
+        let tag = (!is_title && !metadata.has_field(&document.source, "tag")).then(|| {
+            let slug = slug.as_deref().unwrap_or(UNNAMED_HEADING_SLUG);
+            let number = numbered.entry(slug.to_string()).or_insert(0);
+            loop {
+                *number += 1;
+                let tag = match *number {
+                    1 => format!("{prefix}--{slug}"),
+                    n => format!("{prefix}--{slug}-{n}"),
+                };
+                if used.insert(tag.clone()) {
+                    break tag;
+                }
+            }
+        });
+        if !block_is_translated(block, translations) {
             continue;
-        };
-        if let Some(splice) = heading_file_splice(&document.source, span.end, &file) {
-            splices.push(splice);
+        }
+
+        let mut fields = Vec::new();
+        if let Some(file) = slug
+            && !metadata.has_field(&document.source, "file")
+        {
+            fields.push(format!("file := \"{file}\""));
+        }
+        if let Some(tag) = tag {
+            fields.push(format!("tag := \"{tag}\""));
+        }
+        if !fields.is_empty() {
+            splices.push(metadata.adding(&fields));
         }
     }
     splices
 }
 
-fn heading_file_splice(
-    source: &str,
-    heading_end: usize,
-    file: &str,
-) -> Option<(std::ops::Range<usize>, String)> {
-    let line_end = heading_end + source[heading_end..].find('\n')?;
-    let body_start = line_end + 1;
-    let first_content = source[body_start..]
-        .find(|ch: char| !ch.is_whitespace())
-        .map(|offset| body_start + offset)
-        .unwrap_or(source.len());
+/// The slug of a heading whose source text has no ASCII letter or digit to
+/// make one from (`` # `⊤` ``).
+const UNNAMED_HEADING_SLUG: &str = "section";
 
-    if source[first_content..].starts_with("%%%") {
-        let metadata_body = first_content + 3;
-        let close = metadata_body + source[metadata_body..].find("\n%%%")?;
-        if metadata_has_field(&source[metadata_body..close], "file") {
-            None
+/// Where a heading's `%%%` metadata block is, or where one would go.
+enum HeadingMetadata {
+    /// The byte range of the block's body, between the two `%%%` lines.
+    Written(std::ops::Range<usize>),
+    /// The start of the line after the heading.
+    Absent(usize),
+}
+
+impl HeadingMetadata {
+    fn after(source: &str, heading_end: usize) -> Option<Self> {
+        let line_end = heading_end + source[heading_end..].find('\n')?;
+        let body_start = line_end + 1;
+        let first_content = source[body_start..]
+            .find(|ch: char| !ch.is_whitespace())
+            .map(|offset| body_start + offset)
+            .unwrap_or(source.len());
+        if source[first_content..].starts_with("%%%") {
+            let metadata_body = first_content + 3;
+            let close = metadata_body + source[metadata_body..].find("\n%%%")?;
+            Some(Self::Written(metadata_body..close))
         } else {
-            Some((close..close, format!("\nfile := \"{file}\"")))
+            Some(Self::Absent(body_start))
         }
-    } else {
-        Some((
-            body_start..body_start,
-            format!("%%%\nfile := \"{file}\"\n%%%\n"),
-        ))
     }
+
+    fn has_field(&self, source: &str, field: &str) -> bool {
+        match self {
+            Self::Written(body) => metadata_has_field(&source[body.clone()], field),
+            Self::Absent(_) => false,
+        }
+    }
+
+    fn adding(&self, fields: &[String]) -> (std::ops::Range<usize>, String) {
+        match self {
+            Self::Written(body) => (body.end..body.end, format!("\n{}", fields.join("\n"))),
+            Self::Absent(at) => (*at..*at, format!("%%%\n{}\n%%%\n", fields.join("\n"))),
+        }
+    }
+}
+
+/// The tag of the `#doc` title: the one upstream wrote, or the one
+/// `ensure_document_metadata` generates.
+fn document_tag(source: &str, source_path: &Path) -> String {
+    source
+        .find("#doc ")
+        .and_then(|doc_start| HeadingMetadata::after(source, doc_start))
+        .and_then(|metadata| match metadata {
+            HeadingMetadata::Written(body) => explicit_tags(&source[body]).into_iter().next(),
+            HeadingMetadata::Absent(_) => None,
+        })
+        .unwrap_or_else(|| generated_document_tag(source_path))
+}
+
+fn generated_document_tag(source_path: &Path) -> String {
+    format!("yeokja-doc-{:016x}", fnv1a64(&source_path.to_string_lossy()))
+}
+
+/// Every `tag := "…"` value written in `text`.
+fn explicit_tags(text: &str) -> std::collections::HashSet<String> {
+    text.lines()
+        .filter_map(|line| {
+            let value = line.trim_start().strip_prefix("tag")?.trim_start().strip_prefix(":=")?;
+            let value = value.trim_start().strip_prefix('"')?;
+            Some(value[..value.find('"')?].to_string())
+        })
+        .collect()
 }
 
 fn english_heading_slug(raw: &str) -> Option<String> {
@@ -418,10 +503,7 @@ fn ensure_document_metadata(reconstructed: &mut String, source_path: &Path) {
         .find(|ch: char| !ch.is_whitespace())
         .map(|offset| body_start + offset)
         .unwrap_or(reconstructed.len());
-    let tag = format!(
-        "yeokja-doc-{:016x}",
-        fnv1a64(&source_path.to_string_lossy())
-    );
+    let tag = generated_document_tag(source_path);
     let file = source_file_slug(source_path);
 
     if reconstructed[first_content..].starts_with("%%%") {
@@ -849,6 +931,115 @@ mod tests {
             english_heading_slug("Checking for {lit}`none`: Don't Repeat Yourself").as_deref(),
             Some("checking-for-none-don-t-repeat-yourself")
         );
+    }
+
+    /// A fixture whose every line starting with `#` is a heading, all
+    /// translated to Korean text of the same length.
+    fn reconstruct_with_every_heading_translated(source: &str) -> String {
+        reconstruct_with_headings(source, |_| true)
+    }
+
+    fn reconstruct_with_headings(source: &str, translated: impl Fn(&str) -> bool) -> String {
+        let mut ranges = Vec::new();
+        let mut offset = 0;
+        for line in source.split_inclusive('\n') {
+            if let Some(rest) = line.strip_prefix("#doc (Manual) \"") {
+                let start = offset + line.len() - rest.len();
+                ranges.push(("heading", start, start + rest.find('"').unwrap(), Some(1)));
+            } else if line.starts_with('#') {
+                let level = line.bytes().take_while(|b| *b == b'#').count();
+                ranges.push(("heading", offset + level + 1, offset + line.trim_end().len(), Some(level as u8)));
+            }
+            offset += line.len();
+        }
+        let fixture = Fixture::new(source, &ranges);
+        let parser = fixture.parser();
+        let document = parser.parse_checked(&fixture.source).unwrap();
+        let translations = document
+            .translatable_segments()
+            .iter()
+            .filter(|segment| translated(&segment.source))
+            .map(|segment| (segment.id.clone(), "가나다".to_string()))
+            .collect();
+        parser.reconstruct(&document, &translations)
+    }
+
+    fn tags(output: &str) -> Vec<&str> {
+        output
+            .lines()
+            .filter_map(|line| line.strip_prefix("tag := \"")?.strip_suffix('"'))
+            .collect()
+    }
+
+    /// Verso derives an untagged part's tag from its title and maps every
+    /// non-ASCII character to `_`, so two Korean titles of the same length
+    /// collide. A translated heading gets a tag from the document's own tag
+    /// and its source text instead.
+    #[test]
+    fn translated_headings_get_tags_from_the_document_tag_and_the_source_heading() {
+        let output = reconstruct_with_every_heading_translated(
+            "#doc (Manual) \"Hoare Logic\" =>\n%%%\ntag := \"Hoare2\"\n%%%\n\n# Decorated Programs\n\nBody.\n\n## Example: Swapping\n\nBody.\n",
+        );
+        assert_eq!(
+            output,
+            "#doc (Manual) \"가나다\" =>\n%%%\ntag := \"Hoare2\"\nfile := \"chapter\"\n%%%\n\n# 가나다\n%%%\nfile := \"decorated-programs\"\ntag := \"Hoare2--decorated-programs\"\n%%%\n\nBody.\n\n## 가나다\n%%%\nfile := \"example-swapping\"\ntag := \"Hoare2--example-swapping\"\n%%%\n\nBody.\n"
+        );
+    }
+
+    #[test]
+    fn a_document_without_a_tag_prefixes_its_headings_with_the_generated_one() {
+        let output = reconstruct_with_every_heading_translated(
+            "#doc (Manual) \"Title\" =>\n\n# One\n\nBody.\n",
+        );
+        let tags = tags(&output);
+        assert_eq!(tags.len(), 2, "{output}");
+        assert!(tags[0].starts_with("yeokja-doc-"));
+        assert_eq!(tags[1], format!("{}--one", tags[0]));
+    }
+
+    #[test]
+    fn headings_with_the_same_source_text_are_numbered_apart() {
+        let output = reconstruct_with_every_heading_translated(
+            "#doc (Manual) \"Title\" =>\n%%%\ntag := \"Ch\"\n%%%\n\n# Exercises\n\n# Exercises 2\n\n# Exercises\n\n# Exercises\n\n# `⊤`\n\n# `⊥`\n",
+        );
+        assert_eq!(
+            tags(&output),
+            ["Ch", "Ch--exercises", "Ch--exercises-2", "Ch--exercises-3", "Ch--exercises-4", "Ch--section", "Ch--section-2"]
+        );
+    }
+
+    /// A tag upstream wrote stays, takes no number, and is never generated
+    /// again for another heading.
+    #[test]
+    fn explicit_heading_tags_stay_and_are_not_reused() {
+        let output = reconstruct_with_every_heading_translated(
+            "#doc (Manual) \"Title\" =>\n%%%\ntag := \"Ch\"\n%%%\n\n# Notes\n%%%\ntag := \"Ch--notes-2\"\n%%%\n\n# Notes\n\n# Notes\n%%%\nnumber := false\n%%%\n",
+        );
+        assert_eq!(tags(&output), ["Ch", "Ch--notes-2", "Ch--notes", "Ch--notes-3"]);
+        assert!(output.contains("%%%\nnumber := false\nfile := \"notes\"\ntag := \"Ch--notes-3\"\n%%%"), "{output}");
+    }
+
+    /// An untranslated heading keeps Verso's own tag, but still takes its
+    /// number: translating it later must not rename its neighbours' tags.
+    #[test]
+    fn an_untranslated_heading_gets_no_tag_but_keeps_its_number() {
+        let source = "#doc (Manual) \"Title\" =>\n%%%\ntag := \"Ch\"\n%%%\n\n# Notes\n\n# Notes\n\nLater notes.\n";
+        let first = source.find("# Notes").unwrap();
+        let output = reconstruct_with_headings(source, |text| text != "Notes");
+        assert_eq!(output, source.replace("Title", "가나다").replace("tag := \"Ch\"", "tag := \"Ch\"\nfile := \"chapter\""));
+
+        // Only the second `# Notes` translated: it is still number 2.
+        let fixture_ranges = [
+            ("heading", source.find("Title").unwrap(), source.find("Title").unwrap() + 5, Some(1)),
+            ("heading", first + 2, first + 7, Some(1)),
+            ("heading", source.rfind("# Notes").unwrap() + 2, source.rfind("# Notes").unwrap() + 7, Some(1)),
+        ];
+        let fixture = Fixture::new(source, &fixture_ranges);
+        let parser = fixture.parser();
+        let document = parser.parse_checked(&fixture.source).unwrap();
+        let segments = document.translatable_segments();
+        let translations = [(segments[2].id.clone(), "가나다".to_string())].into_iter().collect();
+        assert_eq!(tags(&parser.reconstruct(&document, &translations)), ["Ch", "Ch--notes-2"]);
     }
 
     #[test]

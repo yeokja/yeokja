@@ -284,6 +284,25 @@ except = ["in the future"]
         ctx.translation = "이 추상화는 {anchorName Monad}`Monad`를 사용합니다.".to_string();
         assert!(!GlossaryEvaluator.evaluate(&ctx).await.unwrap().passed);
     }
+
+    /// `{deftech}_typing context_` defines the term: with `glossary_emphasis`
+    /// the emphasis marks do not hide it from the check.
+    #[tokio::test]
+    async fn verso_term_inside_an_underscore_emphasis_is_checked_when_the_project_asks() {
+        let mut ctx = make_context(
+            "A {deftech}_typing context_ maps variables to types.",
+            "*타입 부여 컨텍스트*는 변수를 타입에 대응시킵니다.",
+            vec![("typing context", "타입 문맥")],
+        );
+        ctx.markup = Markup::Verso;
+        assert!(GlossaryEvaluator.evaluate(&ctx).await.unwrap().passed);
+
+        ctx.glossary = ctx.glossary.with_emphasis(true);
+        assert!(!GlossaryEvaluator.evaluate(&ctx).await.unwrap().passed);
+        ctx.translation = "{deftech}*타입 문맥*은 변수를 타입에 대응시킵니다.".to_string();
+        assert!(GlossaryEvaluator.evaluate(&ctx).await.unwrap().passed);
+    }
+
     #[tokio::test]
     async fn latex_reference_keys_are_not_glossary_prose() {
         let mut ctx = make_context(

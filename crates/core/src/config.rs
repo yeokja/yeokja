@@ -153,6 +153,14 @@ pub struct ProjectSettings {
     /// those is glossary-stale until adopted or retranslated.
     #[serde(default)]
     pub glossary_plurals: bool,
+    /// Whether the underscores of an emphasis around a glossary term are
+    /// markup rather than part of a longer word, so `_typing context_` uses
+    /// `typing context` (see `glossary::emphasis_underscores`). Off by
+    /// default for the same reason as `glossary_plurals`: turning it on makes
+    /// more segments use a term, and each of those is glossary-stale until
+    /// adopted or retranslated.
+    #[serde(default)]
+    pub glossary_emphasis: bool,
 }
 
 fn default_glossary_path() -> String {
@@ -304,6 +312,13 @@ pub struct ProviderConfig {
     pub base_url: Option<String>,
     #[serde(default)]
     pub prompt_template: Option<String>,
+}
+
+impl ProviderConfig {
+    /// What a translation made with this provider records as its writer.
+    pub fn translator(&self) -> crate::state::Translator {
+        crate::state::Translator::model(&self.provider_type, &self.model)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -583,6 +598,18 @@ mod tests {
         };
         assert!(!config("").project.glossary_plurals);
         assert!(config("glossary_plurals = true\n").project.glossary_plurals);
+    }
+
+    #[test]
+    fn glossary_emphasis_is_off_unless_the_project_asks() {
+        let config = |project: &str| {
+            ProjectConfig::from_toml(&format!(
+                "[project]\nsource_lang = \"en\"\ntarget_lang = \"ko\"\n{project}\n[[sources]]\npath = \"book/\"\npattern = \"**/*.md\"\nparser = \"markdown\"\noutput = \"{{dir}}/{{stem}}.ko{{ext}}\"\n\n[provider]\ntype = \"anthropic\"\nmodel = \"m\"\n"
+            ))
+            .unwrap()
+        };
+        assert!(!config("").project.glossary_emphasis);
+        assert!(config("glossary_emphasis = true\n").project.glossary_emphasis);
     }
 
     #[test]

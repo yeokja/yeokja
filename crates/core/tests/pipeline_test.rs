@@ -88,6 +88,7 @@ fn full_pipeline_incremental_update() {
             translation: Some(format!("translated_{}", seg.source)),
             glossary_snapshot: HashMap::new(),
             translated_at: Some(Utc::now()),
+            translated_by: None,
             issues: Vec::new(),
         });
     }
@@ -132,6 +133,7 @@ fn full_pipeline_glossary_stale() {
         translation: Some("레포지토리가 준비되었습니다.".to_string()),
         glossary_snapshot: HashMap::new(), // no glossary terms recorded
         translated_at: Some(Utc::now()),
+        translated_by: None,
         issues: Vec::new(),
     });
 
@@ -170,6 +172,7 @@ fn translated_segments_skipped_on_rerun() {
             translation: if i < 2 { Some(format!("translated_{i}")) } else { None },
             glossary_snapshot: HashMap::new(),
             translated_at: if i < 2 { Some(Utc::now()) } else { None },
+            translated_by: None,
             issues: Vec::new(),
         });
     }
@@ -217,6 +220,7 @@ fn all_translated_means_up_to_date() {
             translation: Some(format!("번역_{i}")),
             glossary_snapshot: HashMap::new(),
             translated_at: Some(Utc::now()),
+            translated_by: None,
             issues: Vec::new(),
         });
     }
