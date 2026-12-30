@@ -27,6 +27,11 @@ fi
 
 cd "$project_dir"
 
+rebuild_only_if_fully_translated() {
+  "$yeokja" status --check "$1"
+  "$yeokja" translate "$1"
+}
+
 case "$project" in
   raytracing)
     python3 scripts/prepare_index.py extract --check
@@ -194,6 +199,9 @@ case "$project" in
     # 배포를 막습니다.
     "$yeokja" translate upstream/source
     "$yeokja" status --check upstream/source
+    ;;
+  nix-pills)
+    rebuild_only_if_fully_translated upstream/pills
     ;;
   sf-in-lean)
     # 범위(새 장, 새 모듈, details 요약)를 먼저 확인하고, 재구성 전에 상태를
