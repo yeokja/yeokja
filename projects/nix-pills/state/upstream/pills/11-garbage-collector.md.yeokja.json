@@ -1,0 +1,1615 @@
+{
+  "version": 1,
+  "source_hash": 15631922981323137014,
+  "segments": [
+    {
+      "id": "section:0/block:0/seg:0",
+      "source": "The Garbage Collector",
+      "source_hash": 1316722767725427963,
+      "context_hash": 16268456440017239501,
+      "translation": "가비지 컬렉터",
+      "glossary_snapshot": {
+        "garbage collector": "가비지 컬렉터"
+      },
+      "translated_at": "2026-12-30T13:57:31.488322589Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:1/seg:0",
+      "source": "Welcome to the 11th Nix pill.",
+      "source_hash": 6384297231248178553,
+      "context_hash": 752673642830291950,
+      "translation": "11번째 Nix 알약에 오신 것을 환영합니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "pill": "알약"
+      },
+      "translated_at": "2026-12-30T13:57:31.488323869Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:1/seg:1",
+      "source": "In the previous [10th pill](10-developing-with-nix-shell.md), we drew a parallel between the isolated build environment provided by `nix-build` and the isolated development shell provided by `nix-shell`.",
+      "source_hash": 519088853355877223,
+      "context_hash": 12493246453564595732,
+      "translation": "이전 [10번째 알약](10-developing-with-nix-shell.md)에서는 `nix-build`가 제공하는 격리된 빌드 환경과 `nix-shell`이 제공하는 격리된 개발 셸을 비교해 보았습니다.",
+      "glossary_snapshot": {
+        "environment": "환경",
+        "pill": "알약",
+        "shell": "셸"
+      },
+      "translated_at": "2026-12-30T13:57:31.488326516Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:1/seg:2",
+      "source": "Using `nix-shell` allowed us to debug, modify, and manually build software using an environment that is almost identical to the one provided by `nix-build`.",
+      "source_hash": 3052619288596492685,
+      "context_hash": 12888311647280195151,
+      "translation": "`nix-shell`을 사용하여 `nix-build`가 제공하는 환경과 거의 동일한 환경에서 소프트웨어를 디버그하고, 수정하고, 수동으로 빌드할 수 있었습니다.",
+      "glossary_snapshot": {
+        "environment": "환경",
+        "software": "소프트웨어"
+      },
+      "translated_at": "2026-12-30T13:57:31.488327138Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:0",
+      "source": "Today, we will stop focusing on packaging and instead look at a critical component of Nix: the garbage collector.",
+      "source_hash": 3417018650543996134,
+      "context_hash": 7396508473064993864,
+      "translation": "오늘은 패키징에서 잠시 벗어나 Nix의 핵심 구성 요소인 가비지 컬렉터를 살펴보겠습니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "component": "구성 요소",
+        "garbage collector": "가비지 컬렉터",
+        "packaging": "패키징"
+      },
+      "translated_at": "2026-12-30T13:57:31.488327311Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:1",
+      "source": "When we use Nix tools, we are often building derivations.",
+      "source_hash": 11650310976080756533,
+      "context_hash": 8036749462864276014,
+      "translation": "Nix 도구를 사용할 때 우리는 대개 derivation을 빌드하게 됩니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "derivation": "derivation",
+        "tool": "도구"
+      },
+      "translated_at": "2026-12-30T13:57:31.488327751Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:2",
+      "source": "This includes `.drv` files as well as out paths.",
+      "source_hash": 3093903634637367770,
+      "context_hash": 8930825756869126340,
+      "translation": "여기에는 출력 경로뿐만 아니라 `.drv` 파일도 포함됩니다.",
+      "glossary_snapshot": {
+        "file": "파일",
+        "out path": "출력 경로"
+      },
+      "translated_at": "2026-12-30T13:57:31.488328123Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:3",
+      "source": "These artifacts go in the Nix store and take up space in our storage.",
+      "source_hash": 2359298361929234719,
+      "context_hash": 2834956311590264909,
+      "translation": "이러한 산출물은 Nix 스토어에 저장되며 저장 공간을 차지합니다.",
+      "glossary_snapshot": {
+        "Nix store": "Nix 스토어"
+      },
+      "translated_at": "2026-12-30T13:57:31.488328420Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:4",
+      "source": "Eventually we may wish to free up some space by removing derivations we no longer need.",
+      "source_hash": 13174797118111408661,
+      "context_hash": 354311686690745210,
+      "translation": "결국에는 더 이상 필요하지 않은 derivation을 제거하여 공간을 확보하고 싶어질 수 있습니다.",
+      "glossary_snapshot": {
+        "derivation": "derivation"
+      },
+      "translated_at": "2026-12-30T13:57:31.488328670Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:5",
+      "source": "This is the focus of the 11th pill.",
+      "source_hash": 1162765943055728924,
+      "context_hash": 13279667626470967736,
+      "translation": "이것이 11번째 알약의 주제입니다.",
+      "glossary_snapshot": {
+        "pill": "알약"
+      },
+      "translated_at": "2026-12-30T13:57:31.488374484Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:6",
+      "source": "By default, Nix takes a relatively conservative approach when automatically deciding which derivations are \"needed\".",
+      "source_hash": 295967306639394997,
+      "context_hash": 14659749497602562515,
+      "translation": "기본적으로 Nix는 어떤 derivation이 \"필요한지\"를 자동으로 판단할 때 비교적 보수적인 접근 방식을 취합니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "derivation": "derivation"
+      },
+      "translated_at": "2026-12-30T13:57:31.488375416Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:0/block:2/seg:7",
+      "source": "In this pill, we will also see a technique to conduct more destructive upgrade and deletion operations.",
+      "source_hash": 6096190922276729826,
+      "context_hash": 14460945429181493903,
+      "translation": "이번 알약에서는 보다 과감한 업그레이드 및 삭제 작업을 수행하는 기법도 살펴보겠습니다.",
+      "glossary_snapshot": {
+        "pill": "알약"
+      },
+      "translated_at": "2026-12-30T13:57:31.488376221Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:0/seg:0",
+      "source": "How does garbage collection work?",
+      "source_hash": 1910470981454565614,
+      "context_hash": 5913486791383831029,
+      "translation": "가비지 컬렉션은 어떻게 동작합니까?",
+      "glossary_snapshot": {
+        "garbage collection": "가비지 컬렉션"
+      },
+      "translated_at": "2026-12-30T13:57:31.488376966Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:1/seg:0",
+      "source": "Programming languages with garbage collectors use the concept of a set of \"garbage collector (or 'GC') roots\" to keep track of \"live\" objects.",
+      "source_hash": 1693256121002491092,
+      "context_hash": 3797201873930856122,
+      "translation": "가비지 컬렉터가 있는 프로그래밍 언어는 \"살아 있는\" 객체를 추적하기 위해 \"가비지 컬렉터(또는 'GC') 루트\" 집합이라는 개념을 사용합니다.",
+      "glossary_snapshot": {
+        "garbage collector": "가비지 컬렉터",
+        "programming language": "프로그래밍 언어"
+      },
+      "translated_at": "2026-12-30T13:57:31.488377595Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:1/seg:1",
+      "source": "A GC root is an object that is always considered \"live\" (unless explicitly removed as GC root).",
+      "source_hash": 14222911214865057148,
+      "context_hash": 5641352378754404099,
+      "translation": "GC 루트는 (GC 루트에서 명시적으로 제거되지 않는 한) 항상 \"살아 있는\" 것으로 간주되는 객체입니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:31.488378085Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:1/seg:2",
+      "source": "The garbage collection process starts from the GC roots and proceeds by recursively marking object references as \"live\".",
+      "source_hash": 15754171148906507109,
+      "context_hash": 17143984732873293517,
+      "translation": "가비지 컬렉션 과정은 GC 루트에서 시작하여 객체 참조를 재귀적으로 \"살아 있음\"으로 표시하는 방식으로 진행됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "garbage collection": "가비지 컬렉션"
+      },
+      "translated_at": "2026-12-30T13:57:31.488378685Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:1/seg:3",
+      "source": "All other objects can be collected and deleted.",
+      "source_hash": 9648919599798387959,
+      "context_hash": 8208588574854566690,
+      "translation": "그 밖의 모든 객체는 수집되어 삭제될 수 있습니다.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:31.488379170Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:2/seg:0",
+      "source": "Instead of objects, Nix's garbage collection operates on store paths, [with the GC roots themselves being store paths](https://nix.dev/manual/nix/stable/package-management/garbage-collector-roots). .",
+      "source_hash": 4267489090810621318,
+      "context_hash": 11850976893550237941,
+      "translation": "Nix의 가비지 컬렉션은 객체 대신 스토어 경로를 대상으로 동작하며, [GC 루트 자체도 스토어 경로입니다](https://nix.dev/manual/nix/stable/package-management/garbage-collector-roots). .",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "Nix": "Nix",
+        "garbage collection": "가비지 컬렉션",
+        "store path": "스토어 경로"
+      },
+      "translated_at": "2026-12-30T13:57:31.488379628Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:2/seg:1",
+      "source": "This approach is much more principled than traditional package managers such as `dpkg` or `rpm`, which may leave around unused packages or dangling files.",
+      "source_hash": 11612957716439504951,
+      "context_hash": 4706443341085941118,
+      "translation": "이 접근 방식은 사용하지 않는 패키지나 연결이 끊긴 파일을 남겨 둘 수 있는 `dpkg`나 `rpm` 같은 전통적인 패키지 관리자보다 훨씬 더 원칙적입니다.",
+      "glossary_snapshot": {
+        "file": "파일",
+        "package": "패키지",
+        "package manager": "패키지 관리자"
+      },
+      "translated_at": "2026-12-30T13:57:31.488380467Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:3/seg:0",
+      "source": "The implementation is very simple and transparent to the user.",
+      "source_hash": 12830950756542524631,
+      "context_hash": 13960140059440532429,
+      "translation": "구현은 매우 단순하며 사용자에게 투명합니다.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:31.488381136Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:3/seg:1",
+      "source": "The primary GC roots are stored under `/nix/var/nix/gcroots`.",
+      "source_hash": 13686232023791716557,
+      "context_hash": 17786802149176664657,
+      "translation": "주요 GC 루트는 `/nix/var/nix/gcroots` 아래에 저장됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:31.488381455Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:3/seg:2",
+      "source": "If there is a symlink to a store path, then the linked store path is a GC root.",
+      "source_hash": 6475462463331564626,
+      "context_hash": 947871625198940838,
+      "translation": "스토어 경로를 가리키는 심볼릭 링크가 있으면, 링크된 스토어 경로가 GC 루트가 됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "store path": "스토어 경로",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:31.488381910Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:4/seg:0",
+      "source": "Nix allows this directory to have subdirectories: it will simply recursively traverse the subdirectories in search of symlinks to store paths.",
+      "source_hash": 16145727462219108533,
+      "context_hash": 15250819263015080902,
+      "translation": "Nix는 이 디렉터리에 하위 디렉터리를 두는 것을 허용합니다. Nix는 스토어 경로를 가리키는 심볼릭 링크를 찾기 위해 하위 디렉터리를 재귀적으로 탐색할 뿐입니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "directory": "디렉터리",
+        "store path": "스토어 경로",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:31.488382479Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:4/seg:1",
+      "source": "When a symlink is encountered, its target is added to the list of live store paths.",
+      "source_hash": 3606739173606306692,
+      "context_hash": 17912024841845440752,
+      "translation": "심볼릭 링크를 발견하면 그 대상이 살아 있는 스토어 경로 목록에 추가됩니다.",
+      "glossary_snapshot": {
+        "store path": "스토어 경로",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:31.488383138Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:5/seg:0",
+      "source": "In summary, Nix maintains a list of GC roots.",
+      "source_hash": 9810975082567930818,
+      "context_hash": 16521783160797864928,
+      "translation": "요약하면, Nix는 GC 루트 목록을 유지합니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "Nix": "Nix"
+      },
+      "translated_at": "2026-12-30T13:57:31.488383616Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:5/seg:1",
+      "source": "These roots can then be used to compute a list of all live store paths.",
+      "source_hash": 2602265155571018510,
+      "context_hash": 4926341445889457449,
+      "translation": "그런 다음 이 루트들을 사용하여 살아 있는 모든 스토어 경로의 목록을 계산할 수 있습니다.",
+      "glossary_snapshot": {
+        "store path": "스토어 경로"
+      },
+      "translated_at": "2026-12-30T13:57:31.488384080Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:5/seg:2",
+      "source": "Any other store paths are considered dead.",
+      "source_hash": 160261833796946746,
+      "context_hash": 2157693416818088942,
+      "translation": "그 밖의 모든 스토어 경로는 죽은 것으로 간주됩니다.",
+      "glossary_snapshot": {
+        "store path": "스토어 경로"
+      },
+      "translated_at": "2026-12-30T13:57:31.488384430Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:5/seg:3",
+      "source": "Deleting these paths is now straightforward.",
+      "source_hash": 10269969035969856260,
+      "context_hash": 3093329506583737673,
+      "translation": "이제 이러한 경로를 삭제하는 것은 간단합니다.",
+      "glossary_snapshot": {
+        "path": "경로"
+      },
+      "translated_at": "2026-12-30T13:57:31.488384787Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:5/seg:4",
+      "source": "Nix first moves dead store paths to `/nix/store/trash`, which is an atomic operation.",
+      "source_hash": 2250011498756966095,
+      "context_hash": 3131754696725724038,
+      "translation": "Nix는 먼저 죽은 스토어 경로를 `/nix/store/trash`로 옮기는데, 이는 원자적 연산입니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "store path": "스토어 경로"
+      },
+      "translated_at": "2026-12-30T13:57:31.488384990Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:1/block:5/seg:5",
+      "source": "Afterwards, the trash is emptied.",
+      "source_hash": 8528327010940676229,
+      "context_hash": 15214775267945543805,
+      "translation": "그 후에 휴지통을 비웁니다.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:31.488385474Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:0/seg:0",
+      "source": "Playing with the GC",
+      "source_hash": 9148196703702543230,
+      "context_hash": 10385739877141269024,
+      "translation": "GC 다뤄 보기",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:31.488385804Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:1/seg:0",
+      "source": "Before we begin we first run the [nix garbage collector](https://nix.dev/manual/nix/stable/command-ref/nix-collect-garbage) so that we have a clean setup for our experiments:",
+      "source_hash": 2128306454951828025,
+      "context_hash": 9549346427030845893,
+      "translation": "시작하기 전에, 실험을 위한 깨끗한 환경을 갖추도록 먼저 [nix 가비지 컬렉터](https://nix.dev/manual/nix/stable/command-ref/nix-collect-garbage)를 실행합니다:",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "garbage collector": "가비지 컬렉터"
+      },
+      "translated_at": "2026-12-30T13:57:31.488386123Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:3/seg:0",
+      "source": "If we run the garbage collector again it won't find anything new to delete, as we expect.",
+      "source_hash": 9831531387539594254,
+      "context_hash": 10274425843697431048,
+      "translation": "가비지 컬렉터를 다시 실행하면, 예상대로 새로 삭제할 것을 찾지 못합니다.",
+      "glossary_snapshot": {
+        "garbage collector": "가비지 컬렉터"
+      },
+      "translated_at": "2026-12-30T13:57:34.770023782Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:3/seg:1",
+      "source": "After running the garbage collector, the nix store only contains paths with references from the GC roots.",
+      "source_hash": 11806122423791495832,
+      "context_hash": 5263890456543391803,
+      "translation": "가비지 컬렉터를 실행한 후에는 Nix 스토어에 GC 루트로부터 참조되는 경로만 남게 됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "Nix store": "Nix 스토어",
+        "garbage collector": "가비지 컬렉터",
+        "path": "경로"
+      },
+      "translated_at": "2026-12-30T13:57:34.770026682Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:4/seg:0",
+      "source": "We now install a new program, `bsd-games`, inspect its store path, and examine its GC root.",
+      "source_hash": 7248655012095777639,
+      "context_hash": 13769385758043376426,
+      "translation": "이제 새 프로그램인 `bsd-games`를 설치하고, 그 스토어 경로를 살펴본 다음, GC 루트를 확인해 보겠습니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "program": "프로그램",
+        "store path": "스토어 경로"
+      },
+      "translated_at": "2026-12-30T13:57:34.770027862Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:4/seg:1",
+      "source": "The `nix-store -q --roots` command is used to query the GC roots that refer to a given derivation.",
+      "source_hash": 2528560258701727605,
+      "context_hash": 18410615958179440632,
+      "translation": "`nix-store -q --roots` 명령은 주어진 derivation을 참조하는 GC 루트를 조회하는 데 사용됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "command": "명령",
+        "derivation": "derivation"
+      },
+      "translated_at": "2026-12-30T13:57:34.770028965Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:4/seg:2",
+      "source": "In this case, our current user environment refers to `bsd-games`:",
+      "source_hash": 7726730002233769848,
+      "context_hash": 14229168528485878432,
+      "translation": "이 경우에는 현재 사용자 환경이 `bsd-games`를 참조하고 있습니다.",
+      "glossary_snapshot": {
+        "user environment": "사용자 환경"
+      },
+      "translated_at": "2026-12-30T13:57:34.770029928Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:6/seg:0",
+      "source": "Now we remove it and run the garbage collector, and note that `bsd-games` is still in the nix store:",
+      "source_hash": 12773030478692919321,
+      "context_hash": 6253907378828844362,
+      "translation": "이제 이를 제거하고 가비지 컬렉터를 실행한 뒤, `bsd-games`가 여전히 Nix 스토어에 남아 있음을 확인합니다.",
+      "glossary_snapshot": {
+        "Nix store": "Nix 스토어",
+        "garbage collector": "가비지 컬렉터"
+      },
+      "translated_at": "2026-12-30T13:57:34.770030282Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:8/seg:0",
+      "source": "The old generation is still in the nix store because it is a GC root.",
+      "source_hash": 15647196456946953500,
+      "context_hash": 17710519335343973826,
+      "translation": "오래된 세대는 GC 루트이므로 여전히 Nix 스토어에 남아 있습니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "Nix store": "Nix 스토어",
+        "old generation": "오래된 세대"
+      },
+      "translated_at": "2026-12-30T14:00:02.613606536Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:8/seg:1",
+      "source": "As we will see below, all profiles and their generations are automatically GC roots.",
+      "source_hash": 12127948497153776418,
+      "context_hash": 9064165287095074241,
+      "translation": "아래에서 살펴보겠지만, 모든 프로필과 그 세대는 자동으로 GC 루트가 됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "generation": "세대",
+        "profile": "프로필"
+      },
+      "translated_at": "2026-12-30T13:57:34.770032097Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:9/seg:0",
+      "source": "Removing a GC root is simple.",
+      "source_hash": 14344191268980271204,
+      "context_hash": 15356749724595097944,
+      "translation": "GC 루트를 제거하는 것은 간단합니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:34.770033306Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:9/seg:1",
+      "source": "In our case, we delete the generation that refers to `bsd-games`, run the garbage collector, and note that `bsd-games` is no longer in the nix store:",
+      "source_hash": 13870458599241018706,
+      "context_hash": 16429380141779428070,
+      "translation": "이 경우에는 `bsd-games`를 참조하는 세대를 삭제하고 가비지 컬렉터를 실행한 뒤, `bsd-games`가 더 이상 Nix 스토어에 없음을 확인합니다.",
+      "glossary_snapshot": {
+        "Nix store": "Nix 스토어",
+        "garbage collector": "가비지 컬렉터",
+        "generation": "세대"
+      },
+      "translated_at": "2026-12-30T13:57:34.770033693Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:11/seg:0",
+      "source": "Note: `nix-env --list-generations` does not rely on any particular metadata.",
+      "source_hash": 12973491609774894203,
+      "context_hash": 9201597447820982646,
+      "translation": "참고: `nix-env --list-generations`는 특정 메타데이터에 의존하지 않습니다.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:34.770034410Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:11/seg:1",
+      "source": "It is able to list generations based solely on the file names under the profiles directory.",
+      "source_hash": 6295539921815435275,
+      "context_hash": 3586980456987586322,
+      "translation": "프로필 디렉터리 아래의 파일 이름만으로 세대 목록을 표시할 수 있습니다.",
+      "glossary_snapshot": {
+        "directory": "디렉터리",
+        "file": "파일",
+        "generation": "세대",
+        "profile": "프로필"
+      },
+      "translated_at": "2026-12-30T13:57:34.770034741Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:12/seg:0",
+      "source": "Note that we removed the link from `/nix/var/nix/profiles`, not from `/nix/var/nix/gcroots`.",
+      "source_hash": 17052359479532836003,
+      "context_hash": 10362312458076626893,
+      "translation": "링크를 `/nix/var/nix/gcroots`가 아니라 `/nix/var/nix/profiles`에서 제거했다는 점에 유의하십시오.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:34.770035233Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:12/seg:1",
+      "source": "In addition to the latter, Nix treats `/nix/var/nix/profiles` as a GC root.",
+      "source_hash": 15280713133490280110,
+      "context_hash": 7738331742008248321,
+      "translation": "Nix는 후자 외에도 `/nix/var/nix/profiles`를 GC 루트로 취급합니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "Nix": "Nix"
+      },
+      "translated_at": "2026-12-30T13:57:34.770035411Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:12/seg:2",
+      "source": "This is useful because it means that any profile and its generations are GC roots.",
+      "source_hash": 16900514754868567603,
+      "context_hash": 17649361938628781203,
+      "translation": "이는 모든 프로필과 그 세대가 GC 루트라는 의미이므로 유용합니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "generation": "세대",
+        "profile": "프로필"
+      },
+      "translated_at": "2026-12-30T13:57:34.770036063Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:12/seg:3",
+      "source": "Other paths are considered GC roots as well; for example, `/run/booted-system` on NixOS.",
+      "source_hash": 10037081637938457322,
+      "context_hash": 90363424142080470,
+      "translation": "다른 경로들도 GC 루트로 간주됩니다. 예를 들어 NixOS의 `/run/booted-system`이 그렇습니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "NixOS": "NixOS",
+        "path": "경로"
+      },
+      "translated_at": "2026-12-30T13:57:34.770037560Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:2/block:12/seg:4",
+      "source": "The command `nix-store --gc --print-roots` prints all paths considered as GC roots when running the garbage collector.",
+      "source_hash": 16149201188034570576,
+      "context_hash": 921464094704622409,
+      "translation": "`nix-store --gc --print-roots` 명령은 가비지 컬렉터를 실행할 때 GC 루트로 간주되는 모든 경로를 출력합니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "command": "명령",
+        "garbage collector": "가비지 컬렉터",
+        "path": "경로"
+      },
+      "translated_at": "2026-12-30T13:57:34.770038401Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:0/seg:0",
+      "source": "Indirect roots",
+      "source_hash": 1882142035456364530,
+      "context_hash": 13962682583295888593,
+      "translation": "간접 루트",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:34.770039029Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:1/seg:0",
+      "source": "Recall that building the GNU `hello` package with `nix-build` produces a `result` symlink in the current directory.",
+      "source_hash": 14517938910488030501,
+      "context_hash": 2407274646578452757,
+      "translation": "`nix-build`로 GNU `hello` 패키지를 빌드하면 현재 디렉터리에 `result` 심볼릭 링크가 생성된다는 것을 떠올려 보십시오.",
+      "glossary_snapshot": {
+        "GNU": "GNU",
+        "current directory": "현재 디렉터리",
+        "package": "패키지",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:34.770039224Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:1/seg:1",
+      "source": "Despite the garbage collection done above, the `hello` program is still working.",
+      "source_hash": 7097315582141640855,
+      "context_hash": 17623453063814992254,
+      "translation": "위에서 가비지 컬렉션을 수행했음에도 불구하고 `hello` 프로그램은 여전히 작동합니다.",
+      "glossary_snapshot": {
+        "garbage collection": "가비지 컬렉션",
+        "program": "프로그램"
+      },
+      "translated_at": "2026-12-30T13:57:34.770039975Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:1/seg:2",
+      "source": "Therefore, it has not been garbage collected.",
+      "source_hash": 3050414123594506434,
+      "context_hash": 4293182465522926348,
+      "translation": "따라서 이 프로그램은 가비지 컬렉션되지 않은 것입니다.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:57:34.770040489Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:1/seg:3",
+      "source": "Since there is no other derivation that depends upon the GNU `hello` package, it must be a GC root.",
+      "source_hash": 17671082765714038266,
+      "context_hash": 6648463345369122610,
+      "translation": "GNU `hello` 패키지에 의존하는 다른 derivation이 없으므로, 이는 GC 루트임이 틀림없습니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "GNU": "GNU",
+        "derivation": "derivation",
+        "package": "패키지"
+      },
+      "translated_at": "2026-12-30T13:57:34.770040878Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:2/seg:0",
+      "source": "In fact, `nix-build` automatically adds the `result` symlink as a GC root.",
+      "source_hash": 13852418845445534845,
+      "context_hash": 9026835731260705596,
+      "translation": "실제로 `nix-build`는 `result` 심볼릭 링크를 GC 루트로 자동 추가합니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:34.770042166Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:2/seg:1",
+      "source": "Note that this is not the built derivation, but the symlink itself.",
+      "source_hash": 1301810078051149411,
+      "context_hash": 16833208627258690039,
+      "translation": "이것은 빌드된 derivation이 아니라 심볼릭 링크 그 자체라는 점에 유의하십시오.",
+      "glossary_snapshot": {
+        "derivation": "derivation",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:34.770042631Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:2/seg:2",
+      "source": "These GC roots are added under `/nix/var/nix/gcroots/auto`.",
+      "source_hash": 11800414661611919319,
+      "context_hash": 7560787969143499226,
+      "translation": "이러한 GC 루트는 `/nix/var/nix/gcroots/auto` 아래에 추가됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:34.770043059Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:4/seg:0",
+      "source": "The name of the GC root symlink is not important to us at this time.",
+      "source_hash": 12585070283654762068,
+      "context_hash": 2504104896201716035,
+      "translation": "지금 GC 루트 심볼릭 링크의 이름은 중요하지 않습니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:34.770043324Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:4/seg:1",
+      "source": "What is important is that such a symlink exists and points to `/home/nix/result`.",
+      "source_hash": 10027610484520069152,
+      "context_hash": 16672896445301309716,
+      "translation": "중요한 것은 그러한 심볼릭 링크가 존재하며 `/home/nix/result`를 가리킨다는 점입니다.",
+      "glossary_snapshot": {
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:34.770043575Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:4/seg:2",
+      "source": "This is called an **indirect GC root**.",
+      "source_hash": 1320276645098573841,
+      "context_hash": 13811381976183496718,
+      "translation": "이를 **간접 GC 루트**라고 합니다.",
+      "glossary_snapshot": {
+        "indirect GC root": "간접 GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:34.770043732Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:4/seg:3",
+      "source": "A GC root is considered indirect if its specification is outside of `/nix/var/nix/gcroots`.",
+      "source_hash": 15264165811303204671,
+      "context_hash": 291273604054020587,
+      "translation": "GC 루트의 지정 위치가 `/nix/var/nix/gcroots` 밖에 있으면 간접 GC 루트로 간주됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:34.770044103Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:4/seg:4",
+      "source": "In this case, this means that the target of the `result` symlink will not be garbage collected.",
+      "source_hash": 14894958688770158126,
+      "context_hash": 17402869045627367241,
+      "translation": "이 경우에는 `result` 심볼릭 링크의 대상이 가비지 컬렉션되지 않는다는 의미입니다.",
+      "glossary_snapshot": {
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:57:34.770044393Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:5/seg:0",
+      "source": "To remove a derivation considered \"live\" by an indirect GC root, there are two possibilities:",
+      "source_hash": 5407425468330552665,
+      "context_hash": 14415152863411921690,
+      "translation": "간접 GC 루트에 의해 \"살아 있는\" 것으로 간주되는 derivation을 제거하는 방법은 두 가지입니다.",
+      "glossary_snapshot": {
+        "derivation": "derivation",
+        "indirect GC root": "간접 GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:34.770044546Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:6/seg:0",
+      "source": "Remove the indirect GC root from `/nix/var/nix/gcroots/auto`.",
+      "source_hash": 4117490946694428566,
+      "context_hash": 15894886169820637014,
+      "translation": "`/nix/var/nix/gcroots/auto`에서 간접 GC 루트를 제거합니다.",
+      "glossary_snapshot": {
+        "indirect GC root": "간접 GC 루트"
+      },
+      "translated_at": "2026-12-30T13:57:34.770044977Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:7/seg:0",
+      "source": "Remove the `result` symlink.",
+      "source_hash": 14919426970246060180,
+      "context_hash": 16628511778311315763,
+      "translation": "`result` 심볼릭 링크를 제거합니다.",
+      "glossary_snapshot": {
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:56:52.447941969Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:8/seg:0",
+      "source": "In the first case, the derivation will be deleted from the nix store during garbage collection, and `result` becomes a dangling symlink.",
+      "source_hash": 5692421324495630983,
+      "context_hash": 757808356946927757,
+      "translation": "첫 번째 경우에는 가비지 컬렉션 중에 derivation이 Nix 스토어에서 삭제되고, `result`는 깨진 심볼릭 링크가 됩니다.",
+      "glossary_snapshot": {
+        "Nix store": "Nix 스토어",
+        "derivation": "derivation",
+        "garbage collection": "가비지 컬렉션",
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:56:52.447943923Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:8/seg:1",
+      "source": "In the second case, the derivation is removed as well as the indirect root in `/nix/var/nix/gcroots/auto`.",
+      "source_hash": 622190250414002934,
+      "context_hash": 18092998358914655372,
+      "translation": "두 번째 경우에는 derivation과 함께 `/nix/var/nix/gcroots/auto`에 있는 간접 루트도 제거됩니다.",
+      "glossary_snapshot": {
+        "derivation": "derivation"
+      },
+      "translated_at": "2026-12-30T13:56:52.447945860Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:3/block:9/seg:0",
+      "source": "Running `nix-collect-garbage` after deleting the GC root or the indirect GC root will remove the derivation from the store.",
+      "source_hash": 14122404382013197950,
+      "context_hash": 746106237264686862,
+      "translation": "GC 루트나 간접 GC 루트를 삭제한 후 `nix-collect-garbage`를 실행하면 스토어에서 derivation이 제거됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "derivation": "derivation",
+        "indirect GC root": "간접 GC 루트"
+      },
+      "translated_at": "2026-12-30T13:56:52.447946427Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:0/seg:0",
+      "source": "Cleanup everything",
+      "source_hash": 8008150268581868800,
+      "context_hash": 6699760781581907362,
+      "translation": "모든 것 정리하기",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:56:52.447947665Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:1/seg:0",
+      "source": "The main source of software duplication in the nix store comes from GC roots, due to `nix-build` and profile generations.",
+      "source_hash": 17008978994345368228,
+      "context_hash": 11473191656475409814,
+      "translation": "Nix 스토어에서 소프트웨어 중복이 발생하는 주된 원인은 `nix-build`와 프로필 세대로 인해 생기는 GC 루트입니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "Nix store": "Nix 스토어",
+        "generation": "세대",
+        "profile": "프로필",
+        "software": "소프트웨어"
+      },
+      "translated_at": "2026-12-30T13:56:52.447947944Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:1/seg:1",
+      "source": "Running `nix-build` results in a GC root for the build that refers to a specific version of specific libraries, such as `glibc`.",
+      "source_hash": 11650351565257870084,
+      "context_hash": 5998358346933535922,
+      "translation": "`nix-build`를 실행하면 `glibc`와 같은 특정 라이브러리의 특정 버전을 참조하는 빌드에 대한 GC 루트가 생성됩니다.",
+      "glossary_snapshot": {
+        "GC root": "GC 루트",
+        "library": "라이브러리",
+        "version": "버전"
+      },
+      "translated_at": "2026-12-30T13:56:52.447950433Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:1/seg:2",
+      "source": "After an upgrade, we must delete the previous build if we want the garbage collector to remove the corresponding derivation, as well as if we want old dependencies cleaned up.",
+      "source_hash": 1550452819848213358,
+      "context_hash": 14117772638367724784,
+      "translation": "업그레이드 후에 가비지 컬렉터가 해당 derivation을 제거하기를 원하거나 오래된 의존성을 정리하기를 원한다면 이전 빌드를 삭제해야 합니다.",
+      "glossary_snapshot": {
+        "dependency": "의존성",
+        "derivation": "derivation",
+        "garbage collector": "가비지 컬렉터"
+      },
+      "translated_at": "2026-12-30T13:56:52.447951308Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:2/seg:0",
+      "source": "The same holds for profiles.",
+      "source_hash": 9047979959241580048,
+      "context_hash": 10384529928770266038,
+      "translation": "프로필도 마찬가지입니다.",
+      "glossary_snapshot": {
+        "profile": "프로필"
+      },
+      "translated_at": "2026-12-30T13:56:52.447953017Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:2/seg:1",
+      "source": "Manipulating the `nix-env` profile will create further generations.",
+      "source_hash": 10988353390166877600,
+      "context_hash": 377073911573429944,
+      "translation": "`nix-env` 프로필을 조작하면 세대가 추가로 생성됩니다.",
+      "glossary_snapshot": {
+        "generation": "세대",
+        "profile": "프로필"
+      },
+      "translated_at": "2026-12-30T13:56:52.447954302Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:2/seg:2",
+      "source": "Old generations refer to old software, thus increasing duplication in the nix store after an upgrade.",
+      "source_hash": 11045861490745518890,
+      "context_hash": 2857673817894502890,
+      "translation": "오래된 세대는 오래된 소프트웨어를 참조하므로, 업그레이드 후 Nix 스토어의 중복이 늘어납니다.",
+      "glossary_snapshot": {
+        "Nix store": "Nix 스토어",
+        "old generation": "오래된 세대",
+        "software": "소프트웨어"
+      },
+      "translated_at": "2026-12-30T13:56:52.447955010Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:3/seg:0",
+      "source": "Other systems typically \"forget\" everything about their previous state after an upgrade.",
+      "source_hash": 9668185524475354965,
+      "context_hash": 17223481106373240959,
+      "translation": "다른 시스템들은 보통 업그레이드 후에 이전 상태에 대한 모든 것을 \"잊어버립니다\".",
+      "glossary_snapshot": {
+        "system": "시스템"
+      },
+      "translated_at": "2026-12-30T13:56:52.447956736Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:3/seg:1",
+      "source": "With Nix, we can perform this type of upgrade (having Nix remove all old derivations, including old generations), but we do so manually.",
+      "source_hash": 6111122963461100050,
+      "context_hash": 5689197993152337529,
+      "translation": "Nix에서도 이런 방식의 업그레이드(Nix가 오래된 세대를 포함하여 모든 오래된 derivation을 제거하도록 하는 것)를 할 수 있지만, 이는 수동으로 수행합니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "derivation": "derivation",
+        "old generation": "오래된 세대"
+      },
+      "translated_at": "2026-12-30T13:56:52.447957043Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:3/seg:2",
+      "source": "There are four steps to doing this:",
+      "source_hash": 4338062790933440464,
+      "context_hash": 12381799471893901413,
+      "translation": "이를 위한 네 단계는 다음과 같습니다:",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:56:52.447958367Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:4/seg:0",
+      "source": "First, we download a new version of the nixpkgs channel, which holds the description of all the software.",
+      "source_hash": 16159997736750874820,
+      "context_hash": 10312638307041469953,
+      "translation": "먼저, 모든 소프트웨어에 대한 기술을 담고 있는 Nixpkgs 채널의 새 버전을 내려받습니다.",
+      "glossary_snapshot": {
+        "Nixpkgs": "Nixpkgs",
+        "channel": "채널",
+        "software": "소프트웨어",
+        "version": "버전"
+      },
+      "translated_at": "2026-12-30T13:56:52.447959703Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:4/seg:1",
+      "source": "This is done via `nix-channel --update`.",
+      "source_hash": 8565115594979187461,
+      "context_hash": 10502357020687939665,
+      "translation": "이는 `nix-channel --update`로 수행합니다.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:56:52.447960357Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:5/seg:0",
+      "source": "Then we upgrade our installed packages with `nix-env -u`.",
+      "source_hash": 3921713314928560692,
+      "context_hash": 7149792013673196957,
+      "translation": "그런 다음 `nix-env -u`로 설치된 패키지를 업그레이드합니다.",
+      "glossary_snapshot": {
+        "package": "패키지"
+      },
+      "translated_at": "2026-12-30T13:56:52.447961045Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:5/seg:1",
+      "source": "This will bring us into a new generation with updated software.",
+      "source_hash": 6530559934610799159,
+      "context_hash": 15183402941414611842,
+      "translation": "이렇게 하면 업데이트된 소프트웨어가 담긴 새로운 세대로 넘어갑니다.",
+      "glossary_snapshot": {
+        "new generation": "새로운 세대",
+        "software": "소프트웨어"
+      },
+      "translated_at": "2026-12-30T13:56:52.447961597Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:6/seg:0",
+      "source": "Then we remove all the indirect roots generated by `nix-build`: beware, as this will result in dangling symlinks.",
+      "source_hash": 1737222132844826761,
+      "context_hash": 12580810332715148966,
+      "translation": "그런 다음 `nix-build`가 생성한 모든 간접 루트를 제거합니다. 이렇게 하면 깨진 심볼릭 링크가 생기므로 주의하십시오.",
+      "glossary_snapshot": {
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:56:52.447963057Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:6/seg:1",
+      "source": "A smarter strategy would also remove the target of those symlinks.",
+      "source_hash": 15910968941131928056,
+      "context_hash": 2538342726714152672,
+      "translation": "더 현명한 전략은 그 심볼릭 링크의 대상도 함께 제거하는 것입니다.",
+      "glossary_snapshot": {
+        "symlink": "심볼릭 링크"
+      },
+      "translated_at": "2026-12-30T13:56:52.447963397Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:7/seg:0",
+      "source": "Finally, the `-d` option of `nix-collect-garbage` is used to delete old generations of all profiles, then collect garbage.",
+      "source_hash": 7197118306244532643,
+      "context_hash": 2321791885816503134,
+      "translation": "마지막으로, `nix-collect-garbage`의 `-d` 옵션을 사용하여 모든 프로필의 오래된 세대를 삭제한 다음 가비지 컬렉션을 수행합니다.",
+      "glossary_snapshot": {
+        "old generation": "오래된 세대",
+        "option": "옵션",
+        "profile": "프로필"
+      },
+      "translated_at": "2026-12-30T13:56:52.447963721Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:7/seg:1",
+      "source": "After this, you lose the ability to rollback to any previous generation.",
+      "source_hash": 16315150144328502090,
+      "context_hash": 7554038529100228769,
+      "translation": "이 작업 후에는 이전 세대로 롤백할 수 없게 됩니다.",
+      "glossary_snapshot": {
+        "generation": "세대",
+        "rollback": "롤백"
+      },
+      "translated_at": "2026-12-30T13:56:52.447964417Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:7/seg:2",
+      "source": "It is important to ensure the new generation is working well before running this command.",
+      "source_hash": 1286786080767684860,
+      "context_hash": 123793045999337374,
+      "translation": "이 명령을 실행하기 전에 새로운 세대가 잘 작동하는지 확인하는 것이 중요합니다.",
+      "glossary_snapshot": {
+        "command": "명령",
+        "new generation": "새로운 세대"
+      },
+      "translated_at": "2026-12-30T13:56:52.447966231Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:4/block:8/seg:0",
+      "source": "The four steps are shown below:",
+      "source_hash": 4495007149436509310,
+      "context_hash": 13210942696442168557,
+      "translation": "네 단계는 아래와 같습니다:",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:56:52.447966663Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:5/block:0/seg:0",
+      "source": "Conclusion",
+      "source_hash": 3822412533199628403,
+      "context_hash": 2235190955774174939,
+      "translation": "결론",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:56:52.447966905Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:5/block:1/seg:0",
+      "source": "Garbage collection in Nix is a powerful mechanism to clean up your system.",
+      "source_hash": 18254534504514593278,
+      "context_hash": 10161430466857166354,
+      "translation": "Nix의 가비지 컬렉션은 시스템을 정리하는 강력한 메커니즘입니다.",
+      "glossary_snapshot": {
+        "Nix": "Nix",
+        "garbage collection": "가비지 컬렉션",
+        "system": "시스템"
+      },
+      "translated_at": "2026-12-30T13:56:52.447967381Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:5/block:1/seg:1",
+      "source": "The `nix-store` commands allow us to know why a certain derivation is present in the nix store, and whether or not it is eligible for garbage collection.",
+      "source_hash": 6681775072668230564,
+      "context_hash": 4214187325560954480,
+      "translation": "`nix-store` 명령을 사용하면 특정 derivation이 Nix 스토어에 존재하는 이유와 그것이 가비지 컬렉션 대상인지 여부를 알 수 있습니다.",
+      "glossary_snapshot": {
+        "Nix store": "Nix 스토어",
+        "command": "명령",
+        "derivation": "derivation",
+        "garbage collection": "가비지 컬렉션"
+      },
+      "translated_at": "2026-12-30T13:56:52.447968425Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:5/block:1/seg:2",
+      "source": "We also saw how to conduct more destructive deletion and upgrade operations.",
+      "source_hash": 5251987160085124333,
+      "context_hash": 670917369326048271,
+      "translation": "또한 더 파괴적인 삭제 및 업그레이드 작업을 수행하는 방법도 살펴보았습니다.",
+      "glossary_snapshot": {},
+      "translated_at": "2026-12-30T13:56:52.447969398Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:6/block:0/seg:0",
+      "source": "Next pill",
+      "source_hash": 76363523189109552,
+      "context_hash": 1018137314577081231,
+      "translation": "다음 알약",
+      "glossary_snapshot": {
+        "Next pill": "다음 알약",
+        "pill": "알약"
+      },
+      "translated_at": "2026-12-30T13:56:52.447969647Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:6/block:1/seg:0",
+      "source": "In the next pill, we will package another project and introduce the \"inputs\" design pattern.",
+      "source_hash": 16825001127720511400,
+      "context_hash": 15865081819950191818,
+      "translation": "다음 알약에서는 또 다른 프로젝트를 패키지로 만들고 \"inputs\" 디자인 패턴을 소개하겠습니다.",
+      "glossary_snapshot": {
+        "design pattern": "디자인 패턴",
+        "package": "패키지",
+        "pill": "알약"
+      },
+      "translated_at": "2026-12-30T13:56:52.447970583Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:6/block:1/seg:1",
+      "source": "We've only played with a single derivation until now; however we'd like to start organizing a small repository of software.",
+      "source_hash": 4210540750404454582,
+      "context_hash": 12479747144869889043,
+      "translation": "지금까지는 단일 derivation만 다루어 보았지만, 이제 작은 소프트웨어 저장소를 구성하기 시작하려 합니다.",
+      "glossary_snapshot": {
+        "derivation": "derivation",
+        "repository": "저장소",
+        "software": "소프트웨어"
+      },
+      "translated_at": "2026-12-30T13:56:52.447971467Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    },
+    {
+      "id": "section:6/block:1/seg:2",
+      "source": "The \"inputs\" pattern is widely used in nixpkgs; it allows us to decouple derivations from the repository itself and increase customization opportunities.",
+      "source_hash": 135603849403644724,
+      "context_hash": 7163032621336239633,
+      "translation": "\"inputs\" 패턴은 Nixpkgs에서 널리 사용되며, derivation을 저장소 자체와 분리하고 사용자 정의의 여지를 넓혀 줍니다.",
+      "glossary_snapshot": {
+        "Nixpkgs": "Nixpkgs",
+        "derivation": "derivation",
+        "repository": "저장소"
+      },
+      "translated_at": "2026-12-30T13:56:52.447972217Z",
+      "translated_by": {
+        "provider": "claude_code",
+        "model": "claude-opus-5-5"
+      },
+      "issues": []
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+[project]
+source_lang = "en"
+target_lang = "ko"
+glossary = "glossary.toml"
+state_dir = "state"
+glossary_plurals = true
+glossary_emphasis = true
+
+[[sources]]
+path = "upstream/pills"
+pattern = "**/*.md"
+parser = "markdown"
+inline_tags = true
+output = "ko/pills/{path}"
+
+[derive]
+base = "upstream"
+
+[[derive.overlay]]
+path = "ko"
+require_base = true
+
+[[derive.overlay]]
+path = "overlay/ko"
+
+# 원문 book.toml의 linkcheck2는 외부 링크를 네트워크로 검사하는 렌더러라 optional로
+# 돌려 설치되지 않은 채 건너뛰게 하고, 로컬 링크와 앵커는 check_links.py가
+# 검사합니다. 렌더러가 둘이므로 mdBook은 HTML을 <dest>/html에 씁니다.
+[build.html]
+command = '''
+set -e
+mkdir -p "$YEOKJA_ROOT/build"
+rm -rf "$YEOKJA_ROOT/build/original"
+export MDBOOK_OUTPUT__LINKCHECK2__OPTIONAL=true
+mdbook build "$YEOKJA_ROOT/upstream" --dest-dir "$YEOKJA_ROOT/build/original"
+MDBOOK_BOOK__LANGUAGE=ko MDBOOK_BOOK__TITLE='Nix Pills 한국어판' mdbook build
+original="$YEOKJA_ROOT/build/original/html"
+python3 "$YEOKJA_ROOT/scripts/preserve_anchors.py" "$original" book/html
+python3 "$YEOKJA_ROOT/scripts/build_print.py" book/html
+python3 "$YEOKJA_ROOT/scripts/build_print.py" "$original"
+python3 "$YEOKJA_ROOT/scripts/check_links.py" "$original" book/html
+mv book/html site
+cp "$YEOKJA_ROOT/upstream/LICENSE" site/LICENSE.txt
+'''
+outputs = ["site"]
+
+[provider]
+type = "claude_code"
+model = "claude-opus-5-5"
+
+[evaluation]
+auto_evaluate = true
+style_evaluate = false
+max_retries = 3
+
+[translation]
+concurrency = 6
+batch_segments = 32
